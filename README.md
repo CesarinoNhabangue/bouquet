@@ -22,6 +22,7 @@ Every rose petal, leaf, stem, fold of paper and ribbon loop is made of square, s
 
 ## Features
 
+- **Eight ready-made bouquets**: pick a preset such as *Classic Romance*, *Red Passion*, *Sunshine* or *Midnight* in one click.
 - **Design your bouquet**: open the **Design** panel to choose the flowers, their colours, the size, the wrapping and the bow. The flowers are arranged for you automatically, so every combination looks balanced.
 - **Fully 3D, real-time**: a genuine 360° rotation, not a flat image. Drag to turn it, scroll to zoom.
 - **Brick-built flowers**: roses with stepped, layered petals, blossoms, tulips, daisies and lavender, plus buds, baby's breath and stepped leaves.
@@ -33,16 +34,25 @@ Every rose petal, leaf, stem, fold of paper and ribbon loop is made of square, s
 
 ---
 
+## Presets
+
+<p align="center">
+  <img src="assets/presets.png" width="100%" alt="The eight preset bouquets">
+</p>
+
+Open **Design** → **Presets** and tap a bouquet. Each preset tile is a little pixel-art bouquet drawn from that preset's own flowers, colours, wrapping and bow. You can start from a preset and then change anything you like.
+
 ## The Design panel
 
 <p align="center">
   <img src="assets/design-panel.png" width="90%" alt="The Design panel">
 </p>
 
-Click **Design** on the bar (or press `D`). The panel has three tabs, **Flowers**, **Wrapping** and **Bow**. Every option is a little pixel-art tile drawn in the colours you've chosen, and every change rebuilds the bouquet in a second or two while it keeps turning.
+Click **Design** on the bar (or press `D`). The panel has four tabs, **Presets**, **Flowers**, **Wrapping** and **Bow**. Every option is a little pixel-art tile drawn in the colours you've chosen, and every change rebuilds the bouquet in a second or two while it keeps turning.
 
 | Option | Choices |
 |---|---|
+| **Presets** | Classic Romance, Red Passion, Sunshine, Lavender Dream, Spring Garden, Peach Blush, Midnight, Bridal White |
 | **Flowers** | Roses, Blossoms, Tulips, Daisies, Lavender (mix as many as you like), plus Baby's breath on/off |
 | **Flower colours** | Each flower kind gets its own colour: Mixed pinks, Pink, Blush, Dusty pink, Red, Deep rose, Peach, Yellow, Ivory, White, Lilac, Purple |
 | **Colour intensity** | A slider from soft pastel to vivid |
@@ -130,6 +140,7 @@ All the settings live in the **PARAMETERS** section at the top of [`voxel_bouque
 | Setting | What it changes |
 |---|---|
 | `DEFAULT_DESIGN` | The bouquet the app opens with (and what **Reset** returns to) |
+| `PRESETS` | The ready-made bouquets. Add your own with `_preset(...)` |
 | `FLOWER_COLORS`, `WRAP_COLORS`, `BOW_COLORS` | The colours offered in the Design panel |
 | `TAG_DEFAULT_TEXT` | The message shown when the app opens |
 | `ROTATION_SPEED_DEG` | Default rotation speed |
@@ -145,6 +156,7 @@ All the settings live in the **PARAMETERS** section at the top of [`voxel_bouque
 
 1. **Voxel grid**: the bouquet lives in a 3D grid of about 700,000 cells. Each cell is either empty or holds one coloured brick.
 2. **Shapes from mathematics**: every part is described by a geometric rule, and each cell that satisfies the rule gets a brick:
+   - **Stems**: every flower has its own stem. Each one curves from the flower head to its own spot in the bundle at the ribbon tie, then runs straight down, like a hand-tied bouquet.
    - **Placement**: flowers sit in evenly spaced rings on an invisible dome, placed with *spherical coordinates* and tilted outward with *rotation matrices*. The number of rings and flowers follows from the dome's size and the arc length between flowers, and the chosen kinds are spread around the rings in rotation.
    - **Roses**: these use *polar coordinates*. The petal rings widen along a *parabola*, and *modular arithmetic* splits each ring into separate petals.
    - **Leaves and ivory blooms**: leaves follow a *sine* profile, and ivory petals are *ellipses*.

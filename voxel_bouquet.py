@@ -27,6 +27,7 @@ Design your bouquet (click "Design" or press D)
     Wrapping    none, paper, cone or ruffle; plain, two-tone, stripes, dots
                 or speckle; ten colours
     Bow         none, band, bow or grand bow; nine colours
+    Presets     eight ready-made bouquets (Classic Romance, Red Passion, ...)
     Buttons     "Surprise me" for a random design, "Reset" for the original
 
 Controls (also shown in the app: click  ?  or press H)
@@ -353,6 +354,158 @@ DEFAULT_DESIGN = {
     "wrap_style": "Paper", "wrap_texture": "Two-tone", "wrap_color": "Blush",
     "bow_style": "Bow", "bow_color": "Rose",
 }
+
+
+def _preset(**kw):
+    d = {**DEFAULT_DESIGN, "colors": {k: v[0] for k, v in FLOWER_KINDS.items()}}
+    cols = kw.pop("colors", {})
+    d.update(kw)
+    d["colors"].update(cols)
+    return d
+
+
+PRESETS = {
+    "Classic Romance": _preset(),
+    "Red Passion": _preset(kinds=["Roses"], colors={"Roses": "Red"}, intensity=0.6,
+                           wrap_style="Paper", wrap_texture="Plain", wrap_color="Black",
+                           bow_style="Grand", bow_color="Red"),
+    "Sunshine": _preset(kinds=["Daisies", "Tulips"], colors={"Tulips": "Yellow"},
+                        babys_breath=False, intensity=0.55, size="Medium", wrap_style="Cone",
+                        wrap_texture="Speckle", wrap_color="Kraft", bow_color="Gold"),
+    "Lavender Dream": _preset(kinds=["Roses", "Lavender", "Blossoms"],
+                              colors={"Roses": "Lilac", "Lavender": "Purple",
+                                      "Blossoms": "White"},
+                              wrap_style="Ruffle", wrap_texture="Plain", wrap_color="Lilac",
+                              bow_color="Ivory"),
+    "Spring Garden": _preset(kinds=["Tulips", "Daisies", "Blossoms"],
+                             colors={"Tulips": "Pink", "Blossoms": "Yellow"},
+                             babys_breath=False, intensity=0.6, size="Medium",
+                             wrap_style="None", bow_style="Band", bow_color="Pink"),
+    "Peach Blush": _preset(kinds=["Roses", "Blossoms"],
+                           colors={"Roses": "Peach", "Blossoms": "Blush"}, intensity=0.45,
+                           wrap_texture="Stripes", wrap_color="Cream", bow_color="Gold"),
+    "Midnight": _preset(kinds=["Roses", "Lavender"],
+                        colors={"Roses": "Deep rose", "Lavender": "Purple"}, intensity=0.7,
+                        wrap_style="Cone", wrap_texture="Plain", wrap_color="Navy",
+                        bow_style="Grand", bow_color="Ivory"),
+    "Bridal White": _preset(kinds=["Roses", "Blossoms"],
+                            colors={"Roses": "White", "Blossoms": "Ivory"}, intensity=0.4,
+                            size="Huge", wrap_style="Ruffle", wrap_texture="Plain",
+                            wrap_color="White", bow_color="Ivory"),
+}
+
+
+def preset_icon(D):
+    """A little pixel-art bouquet drawn from a design's own flowers and colours.
+    Returns (rows, colour map) for UI.pix()."""
+    Wd, Ht = 16, 19
+    grid = [[None] * Wd for _ in range(Ht)]
+    inten = D["intensity"]
+    green, green2 = (78, 134, 74), (122, 168, 98)
+
+    def put(x, y, c):
+        if 0 <= x < Wd and 0 <= y < Ht and c is not None:
+            grid[y][x] = c
+    # greenery dome
+    for y in range(0, 10):
+        for x in range(Wd):
+            if (x - 7.5) ** 2 / 7.6 ** 2 + (y - 5.2) ** 2 / 5.2 ** 2 < 1:
+                put(x, y, green if (x + y) % 3 else green2)
+    # flower blobs
+    blobs = [(7, 1), (3, 3), (11, 3), (7, 4), (1, 6), (5, 6), (10, 6), (14, 6), (3, 8),
+             (8, 8), (12, 8)]
+    kinds = D["kinds"] or ["Roses"]
+    for i, (bx, by) in enumerate(blobs):
+        kind = kinds[i % len(kinds)]
+        cname = D["colors"].get(kind, FLOWER_KINDS[kind][0])
+        if cname == MIXED:
+            cname = MIXED_SET[i % 3]
+        core, c_in, mid, out, tip = color_ramp(FLOWER_COLORS[cname], inten)
+        if kind == "Lavender":
+            for dy in (-1, 0, 1):
+                put(bx, by + dy, mid if dy else c_in)
+            put(bx, by - 2, tip)
+            continue
+        for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+            corner = dx != 0 and dy != 0
+            if corner and kind in ("Daisies", "Tulips"):
+                if kind == "Tulips" and dy < 0:
+                    put(bx + dx, by + dy, out)
+                continue
+            put(bx + dx, by + dy, tip if (dx, dy) == (-1, -1) else (out if corner else mid))
+        centre = {"Daisies": (246, 196, 48), "Blossoms": (212, 196, 120)}.get(kind, core)
+        put(bx, by, centre)
+    # wrapping or bare stems
+    style = D["wrap_style"]
+    wc = WRAP_COLORS.get(D["wrap_color"], WRAP_COLORS["Cream"])
+    alt = _mix(wc, (255, 255, 255), 0.55) if sum(wc) < 400 else _mix(wc, (70, 40, 50), 0.35)
+    if style == "None":
+        for y in range(9, 18):
+            hw = max(1, int(round(5.5 - (y - 9) * 0.55)))
+            for x in range(8 - hw, 8 + hw):
+                put(x, y, green if (x + y) % 2 else green2)
+    else:
+        for y in range(8, 17):
+            hw = 7.6 - (y - 8) * 0.72
+            for x in range(Wd):
+                if abs(x - 7.5) <= hw:
+                    tx = D["wrap_texture"]
+                    pat = (tx == "Stripes" and x % 2 == 0) or \
+                          (tx == "Dots" and (x + 2 * y) % 4 == 0) or \
+                          (tx == "Speckle" and (x * 7 + y * 13) % 9 == 0) or \
+                          (tx == "Two-tone" and y < 10)
+                    put(x, y, alt if pat else wc)
+        if style == "Paper":
+            for x in (1, 5, 10, 14):
+                put(x, 7, wc)
+                put(x, 6, wc)
+        elif style == "Ruffle":
+            for x in range(0, Wd, 2):
+                put(x, 7, wc)
+        elif style == "Cone":
+            for x in range(11, Wd):
+                put(x, 6, wc)
+                put(x, 7, wc)
+        put(7, 17, green)
+        put(8, 17, green)
+    put(7, 18, green)
+    put(8, 18, green2)
+    # ribbon and bow
+    bs = D["bow_style"]
+    if bs != "None":
+        bc = BOW_COLORS.get(D["bow_color"], BOW_COLORS["Rose"])
+        dk = tuple(int(v * 0.75) for v in bc)
+        ry = 13
+        for x in range(Wd):
+            if grid[ry][x] is not None:
+                put(x, ry, bc)
+        if bs in ("Bow", "Grand"):
+            loop = 3 if bs == "Bow" else 4
+            for dx in range(1, loop + 1):
+                put(7 - dx, ry - 1, bc)
+                put(8 + dx, ry - 1, bc)
+                put(7 - dx, ry + 1, dk)
+                put(8 + dx, ry + 1, dk)
+            put(7 - loop - 1, ry, bc)
+            put(8 + loop + 1, ry, bc)
+        put(6, ry + 2, bc)
+        put(9, ry + 2, bc)
+        put(5, ry + 3, bc)
+        put(10, ry + 3, bc)
+    # convert to rows + colour map
+    cmap, rows, keys = {}, [], "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    for row in grid:
+        line = ""
+        for c in row:
+            if c is None:
+                line += "."
+                continue
+            c = tuple(int(v) for v in c)
+            if c not in cmap:
+                cmap[c] = keys[len(cmap) % len(keys)]
+            line += cmap[c]
+        rows.append(line)
+    return rows, {v: k for k, v in cmap.items()}
 
 
 def copy_design(d):
@@ -820,27 +973,8 @@ def build_bouquet(design=None):
     rng = np.random.default_rng(RANDOM_SEED)
     C = L.C
 
-    # foliage core (hides the stems inside the dome)
-    fr = R - 6.0
-
-    def foliage(x, y, z):
-        d = np.sqrt(x * x + y * y + z * z)
-        m = (d < fr) & (y > -fr * 0.9)
-        n = (np.floor(x / 2) + np.floor(y / 2) * 3 + np.floor(z / 2) * 7) % 3
-        return np.where(m, np.where(n == 0, PAL_INDEX["foliage2"], PAL_INDEX["foliage"]),
-                        0).astype(np.uint8)
-    g.paint(C, I, fr + 1, foliage)
-
     # wrapping
     g.paint_world((-ext, -4, -ext), (ext, L.y1 + 16, ext), wrapper_fn(L, D["wrap_texture"]))
-
-    # stems out of the bottom
-    for k in range(7):
-        a = 2 * math.pi * k / 7
-        p = np.array([1.8 * math.cos(a), 0, 1.8 * math.sin(a)]) if k < 6 else np.zeros(3)
-        fn, rad = capsule_fn((0, 0, 0), (p[0] * 0.3, L.gather[1] + 1.5, p[2] * 0.3), 1.05,
-                             "stem")
-        g.paint(p + np.array([0, -1.5, 0]), I, rad, fn, only_empty=True)
 
     heads = []
     kinds = D["kinds"] or ["Roses"]
@@ -885,10 +1019,36 @@ def build_bouquet(design=None):
                        for _ in range(12)]
                 g.set_points(np.array(pts), "white")
 
-    # stems from every head to the gathering point
-    for pos, axis in heads:
-        fn, rad = capsule_fn((0, 0, 0), L.gather - pos, 1.0, "stem")
-        g.paint(pos, I, rad, fn, only_empty=True)
+    # stems: every flower has its own stem; they gather at the ribbon tie and
+    # run down together as a hand-tied bundle (no hidden foam ball any more)
+    tie_y = L.rib_y + 2.0
+    bottom_y = L.y0 - 5.0
+    for i, (pos, axis) in enumerate(heads):
+        ang = math.atan2(pos[2], pos[0]) + 0.13 * (i % 3)
+        ring = 0.7 + 1.5 * ((i * 0.618) % 1.0)          # spread inside the bundle
+        tie = np.array([ring * math.cos(ang), tie_y, ring * math.sin(ang)])
+        mid = tie + np.array([0, (pos[1] - tie_y) * 0.35, 0]) + \
+            np.array([pos[0], 0, pos[2]]) * 0.18          # gentle curve, not a straight cone
+        foot = np.array([tie[0] * 1.35, bottom_y, tie[2] * 1.35])
+        for a_, b_ in ((pos, mid), (mid, tie), (tie, foot)):
+            fn, rad = capsule_fn((0, 0, 0), b_ - a_, 0.62, "stem")
+            g.paint(a_, I, rad, fn, only_empty=True)
+    # leaves tucked between the flowers (fill the gaps with greenery)
+    for ri in range(1, n_rings + 1):
+        p = 96.0 * (ri - 0.5) / n_rings
+        cnt = max(3, int(round(2 * math.pi * R * math.sin(math.radians(p)) / 13)))
+        for j in range(cnt):
+            az_d = (j + 0.5) * 360 / cnt + ri * 23
+            axis = dir_from_angles(p, az_d)
+            az = math.radians(az_d)
+            side = np.array([-math.sin(az), 0, math.cos(az)])
+            u = unit(axis * 0.8 + np.array([0, 0.45, 0]))
+            nrm = unit(np.cross(side, u))
+            if nrm[1] < 0:
+                nrm = -nrm
+            fn, rad = leaf_fn(8.5, 2.6, -0.2)
+            g.paint(C + axis * (R - 4.5), np.column_stack([u, nrm, side]), rad, fn,
+                    only_empty=True)
 
     # leaves: a collar under the flowers + a few between them
     n_collar = max(8, int(round(12 * R / 24)))
@@ -1540,6 +1700,9 @@ PIX_ICONS = {
                     ".dbaaaaaabd.", ".cdbbaabbdc.", "..cdbbbbdc..", "...cddddc...",
                     ".....GG.....", "..ggGGG.....", "....GGGgg...", ".....GG....."],
     "tab:Wrapping": "Paper", "tab:Bow": "bow:Bow",
+    "tab:Presets": ["..cc....dd..", ".cddc..dccd.", ".cddc..dccd.", "..cc.ee.dd..",
+                    "....eYYe....", "....eYYe....", ".....ee.....", "...g.GG.g...",
+                    "....gGGg....", ".....GG.....", "....RRRR....", ".....GG....."],
     "close": ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
 }
 
@@ -1878,7 +2041,7 @@ class UI:
 
     # ------------------------------------------------------------- design panel
     PANEL_W = 364
-    TABS = ["Flowers", "Wrapping", "Bow"]
+    TABS = ["Presets", "Flowers", "Wrapping", "Bow"]
 
     def panel_width(self):
         return self.S(self.PANEL_W)
@@ -1901,7 +2064,7 @@ class UI:
                 "k": tuple(int(v * 0.6) for v in bc), "s": (130, 112, 120), "#": UI_TEXT}
 
     def _tile(self, surf, rect, icon_rows, colors, label, selected, hovered, enabled=True,
-              cell=None):
+              cell=None, bright=False):
         pg = self.pg
         S = self.S
         r = pg.Rect(rect)
@@ -1914,7 +2077,8 @@ class UI:
         if cell is None:
             cell = max(2, min((r.w - S(14)) // len(icon_rows[0]),
                               (r.h - lab_h - S(14)) // len(icon_rows)))
-        alpha = 255 if (selected or (enabled and hovered)) else (150 if enabled else 70)
+        alpha = 255 if (selected or bright or (enabled and hovered)) else \
+            (150 if enabled else 70)
         im = self.pix(icon_rows, colors, cell, alpha)
         surf.blit(im, im.get_rect(center=(r.centerx, r.y + (r.h - lab_h) // 2 + S(2))))
         if label:
@@ -1981,9 +2145,11 @@ class UI:
         gap = S(8) if gap is None else gap
         n = len(items)
         tw = (w - gap * (n - 1)) / n
-        for i, (act, rows, cols, label, sel, en, cell) in enumerate(items):
+        for i, item in enumerate(items):
+            act, rows, cols, label, sel, en, cell = item[:7]
             r = self.pg.Rect(int(x + i * (tw + gap)), y, int(tw), h)
-            self._tile(surf, r, rows, cols, label, sel, hover == act, en, cell)
+            self._tile(surf, r, rows, cols, label, sel, hover == act, en, cell,
+                       bright=len(item) > 7 and item[7])
             if en:
                 hits.append((act, r))
         return y + h
@@ -2030,9 +2196,10 @@ class UI:
         # tabs
         tab_cols = self.icon_colors(first, D["colors"].get(first, "Pink"), inten, wc, bc,
                                     fcol)
-        tw = (cw - S(12)) // 3
+        n_tabs = len(self.TABS)
+        tw = (cw - S(6) * (n_tabs - 1)) // n_tabs
         for i, name in enumerate(self.TABS):
-            r = pg.Rect(pad + i * (tw + S(6)), y, tw, S(44))
+            r = pg.Rect(pad + i * (tw + S(6)), y, tw, S(58))
             sel = name == tab
             if sel:
                 self.pill(content, r, UI_ACCENT + (255,), S(9))
@@ -2041,15 +2208,25 @@ class UI:
             rows = PIX_ICONS["tab:" + name]
             rows = PIX_ICONS[rows] if isinstance(rows, str) else rows
             im = self.pix(rows, tab_cols, max(2, S(2)))
-            t = self.font(13, True).render(name, True, (40, 16, 26) if sel else UI_TEXT)
-            tot = im.get_width() + S(8) + t.get_width()
-            x0 = r.centerx - tot // 2
-            content.blit(im, im.get_rect(midleft=(x0, r.centery)))
-            content.blit(t, t.get_rect(midleft=(x0 + im.get_width() + S(8), r.centery)))
+            content.blit(im, im.get_rect(midtop=(r.centerx, r.y + S(7))))
+            t = self.font(12, True).render(name, True, (40, 16, 26) if sel else UI_TEXT)
+            content.blit(t, t.get_rect(midbottom=(r.centerx, r.bottom - S(5))))
             hits.append((("tab", name), r))
-        y += S(44) + S(18)
+        y += S(58) + S(18)
 
-        if tab == "Flowers":
+        if tab == "Presets":
+            heading("PRESETS", "Tap one to start")
+            names = list(PRESETS)
+            for row in range(0, len(names), 2):
+                items = []
+                for name in names[row:row + 2]:
+                    rows, cols = preset_icon(PRESETS[name])
+                    items.append((("preset", name), rows, cols, name,
+                                  D == PRESETS[name], True, None, True))
+                y = self._tile_row(content, pad, y, cw, items, S(126), hover, hits) + S(8)
+            y += S(12)
+
+        elif tab == "Flowers":
             heading("FLOWERS", f"{len(D['kinds'])} chosen")
             names = list(FLOWER_KINDS) + ["Baby's breath"]
             items = []
@@ -2421,7 +2598,7 @@ def main():
 
     panel_open = False
     panel_t = 0.0
-    panel_tab = "Flowers"
+    panel_tab = "Presets"
     panel_scroll = 0
     panel_hits, panel_pos, panel_h = [], (0, 0), 0
     panel_key = None
@@ -2523,6 +2700,9 @@ def main():
         if kind == "tab":
             panel_tab, panel_scroll = act[1], 0
             return
+        if kind == "preset":
+            d = copy_design(PRESETS[act[1]])
+            show_toast(act[1])
         if kind.startswith("color:"):
             kind = "color"
             act = ("color", act[0][6:], act[1])
