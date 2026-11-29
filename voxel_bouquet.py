@@ -18,9 +18,21 @@ Run
     Options:  --text "HAPPY BIRTHDAY"   --no-tag   --speed 30
               --size 1600x1000   --maximized   --fullscreen
 
+Design your bouquet (click "Design" or press D)
+-------------------
+    Flowers     roses, blossoms, tulips, daisies, lavender (mix any of them),
+                each in its own colour, plus baby's breath on / off
+    Intensity   from soft pastel to vivid
+    Size        small, medium, large or huge - the arrangement is automatic
+    Wrapping    none, paper, cone or ruffle; plain, two-tone, stripes, dots
+                or speckle; ten colours
+    Bow         none, band, bow or grand bow; nine colours
+    Buttons     "Surprise me" for a random design, "Reset" for the original
+
 Controls (also shown in the app: click  ?  or press H)
 --------
     Mouse     drag = turn the bouquet, scroll = zoom, double-click = reset
+    D         open / close the Design panel
     Tab       show / hide the tag (animated)
     Enter     write your message on the tag (Enter = apply, Esc = cancel)
     C         close-up of the tag
@@ -73,46 +85,47 @@ RANDOM_SEED = 7
 # -----------------------------------------------------------------------------
 #  palette  (name: (sRGB colour, studs on exposed tops?))
 # -----------------------------------------------------------------------------
-PALETTE = {
-    # dusty pink rose
-    "dp_core": ((150, 62, 82), True), "dp_in": ((186, 92, 108), True),
-    "dp_mid": ((208, 124, 134), True), "dp_out": ((222, 146, 152), True),
-    "dp_tip": ((238, 180, 182), False),
-    # blush pink rose
-    "bl_core": ((196, 112, 120), True), "bl_in": ((226, 156, 156), True),
-    "bl_mid": ((240, 180, 176), True), "bl_out": ((246, 198, 192), True),
-    "bl_tip": ((252, 222, 214), False),
-    # deep rose
-    "dr_core": ((104, 18, 42), True), "dr_in": ((142, 32, 62), True),
-    "dr_mid": ((168, 48, 78), True), "dr_out": ((186, 66, 94), True),
-    "dr_tip": ((210, 104, 124), False),
-    # cream / ivory flowers
-    "cr_pet": ((242, 232, 208), False), "cr_pet2": ((250, 244, 228), False),
-    "cr_ctr": ((212, 196, 120), True), "cr_stam": ((168, 150, 80), True),
-    # baby's breath
+STATIC_PALETTE = {          # shared colours with fixed indices (dynamic ones follow)
     "white": ((250, 248, 240), True),
-    # greens
     "leaf": ((96, 140, 88), True), "leaf_d": ((70, 114, 74), True),
     "leaf_l": ((138, 170, 110), True), "stem": ((84, 126, 76), True),
     "foliage": ((70, 112, 72), True), "foliage2": ((88, 132, 84), True),
     "sepal": ((88, 132, 80), True),
-    # wrapping
-    "wr_cream": ((236, 224, 204), True), "wr_blush": ((230, 192, 188), True),
-    "wr_muted": ((204, 152, 158), True), "wr_lining": ((186, 126, 136), True),
-    # ribbon
-    "ribbon": ((174, 62, 92), False), "ribbon_d": ((138, 42, 70), False),
-    # tag
+    "cr_ctr": ((212, 196, 120), True), "cr_stam": ((168, 150, 80), True),
+    "daisy_ctr": ((246, 190, 40), True), "daisy_ring": ((206, 138, 28), True),
     "tag_plate": ((248, 242, 230), False), "tag_border": ((226, 176, 180), False),
     "tag_text": ((150, 40, 76), False), "tag_gold": ((212, 172, 96), False),
     "tag_string": ((236, 226, 204), False),
 }
-PAL_NAMES = list(PALETTE.keys())
-PAL_INDEX = {n: i + 1 for i, n in enumerate(PAL_NAMES)}          # 0 = empty
-ROSE_COLORS = {
-    "dusty": ["dp_core", "dp_in", "dp_mid", "dp_out", "dp_tip"],
-    "blush": ["bl_core", "bl_in", "bl_mid", "bl_out", "bl_tip"],
-    "deep": ["dr_core", "dr_in", "dr_mid", "dr_out", "dr_tip"],
-}
+
+
+class Palette:
+    """Palette indices for one build: static colours first, design colours after."""
+
+    def __init__(self):
+        self.entries, self.index = [], {}
+        for n, (c, st) in STATIC_PALETTE.items():
+            self.add(n, c, st)
+
+    def add(self, name, rgb, studs=True):
+        if name not in self.index:
+            if len(self.entries) >= 255:
+                raise ValueError("too many colours")
+            self.entries.append((tuple(int(v) for v in rgb), studs))
+            self.index[name] = len(self.entries)
+        return self.index[name]
+
+    def arrays(self):
+        lin = np.zeros((len(self.entries) + 1, 3), np.float32)
+        stud = np.zeros(len(self.entries) + 1, bool)
+        for i, (c, st) in enumerate(self.entries, 1):
+            lin[i] = (np.array(c, np.float32) / 255.0) ** 2.2
+            stud[i] = st
+        return lin, stud
+
+
+STATIC = Palette()
+PAL_INDEX = STATIC.index                   # replaced during each bouquet build
 
 # 5-row pixel font ('#' = raised pixel)
 PIXEL_FONT = {
@@ -127,7 +140,7 @@ PIXEL_FONT = {
     "O": [".#.", "#.#", "#.#", "#.#", ".#."], "P": ["##.", "#.#", "##.", "#..", "#.."],
     "Q": [".#.", "#.#", "#.#", "##.", ".##"], "R": ["##.", "#.#", "##.", "#.#", "#.#"],
     "S": [".##", "#..", ".#.", "..#", "##."], "T": ["###", ".#.", ".#.", ".#.", ".#."],
-    "U": ["#.#", "#.#", "#.#", "#.#", "###"], "V": ["#.#", "#.#", "#.#", "#.#", ".#."],
+    "U": ["#.#", "#.#", "#.#", "#.#", "###"], "V": ["#...#", "#...#", ".#.#.", ".#.#.", "..#.."],
     "W": ["#...#", "#...#", "#.#.#", "##.##", "#...#"],
     "X": ["#.#", "#.#", ".#.", "#.#", "#.#"], "Y": ["#.#", "#.#", ".#.", ".#.", ".#."],
     "Z": ["###", "..#", ".#.", "#..", "###"], " ": ["..", "..", "..", "..", ".."],
@@ -299,7 +312,97 @@ def pick(cond_list, default=0):
 
 
 # =============================================================================
-#  BOUQUET COMPONENTS
+#  DESIGN OPTIONS  (what the Design panel lets you choose)
+# =============================================================================
+FLOWER_COLORS = {                      # base sRGB colour of each flower colour
+    "Pink": (236, 128, 166), "Blush": (244, 186, 186), "Dusty pink": (212, 128, 140),
+    "Red": (200, 28, 48), "Deep rose": (160, 36, 76), "Peach": (250, 166, 124),
+    "Yellow": (250, 204, 70), "Ivory": (246, 236, 212), "White": (250, 250, 246),
+    "Lilac": (190, 154, 226), "Purple": (124, 70, 178),
+}
+MIXED = "Mixed pinks"
+MIXED_SET = ["Dusty pink", "Blush", "Deep rose"]
+FLOWER_SWATCHES = [MIXED] + list(FLOWER_COLORS)
+
+FLOWER_KINDS = {                       # kind: default colour, relative size
+    "Roses": ("Mixed pinks", 1.00), "Blossoms": ("Ivory", 0.95),
+    "Tulips": ("Pink", 0.92), "Daisies": ("White", 0.92), "Lavender": ("Lilac", 0.9),
+}
+SIZES = {"Small": 13.0, "Medium": 18.0, "Large": 24.0, "Huge": 30.0}
+WRAP_STYLES = ["None", "Paper", "Cone", "Ruffle"]
+WRAP_TEXTURES = ["Plain", "Two-tone", "Stripes", "Dots", "Speckle"]
+WRAP_COLORS = {
+    "Cream": (238, 226, 206), "Blush": (232, 190, 190), "Dusty pink": (206, 150, 160),
+    "Kraft": (190, 148, 106), "White": (246, 245, 241), "Black": (44, 40, 46),
+    "Sage": (150, 176, 148), "Lilac": (192, 172, 216), "Navy": (42, 56, 98),
+    "Burgundy": (122, 30, 52),
+}
+BOW_STYLES = ["None", "Band", "Bow", "Grand"]
+BOW_COLORS = {
+    "Rose": (174, 62, 92), "Red": (198, 30, 50), "Pink": (236, 140, 172),
+    "Ivory": (246, 238, 222), "Gold": (212, 172, 96), "Black": (38, 34, 40),
+    "Sage": (128, 160, 124), "Lilac": (170, 140, 212), "Navy": (40, 56, 102),
+}
+
+DEFAULT_DESIGN = {
+    "kinds": ["Roses", "Blossoms"],
+    "colors": {k: v[0] for k, v in FLOWER_KINDS.items()},
+    "babys_breath": True,
+    "intensity": 0.5,
+    "size": "Large",
+    "wrap_style": "Paper", "wrap_texture": "Two-tone", "wrap_color": "Blush",
+    "bow_style": "Bow", "bow_color": "Rose",
+}
+
+
+def copy_design(d):
+    return {**d, "kinds": list(d["kinds"]), "colors": dict(d["colors"])}
+
+
+def random_design(rng=None):
+    import random as _r
+    r = rng or _r.Random()
+    kinds = r.sample(list(FLOWER_KINDS), r.choice([1, 2, 2, 3, 3]))
+    if r.random() < 0.6 and "Roses" not in kinds:
+        kinds[0] = "Roses"
+    colors = {k: r.choice(FLOWER_SWATCHES) for k in FLOWER_KINDS}
+    return {"kinds": kinds, "colors": colors, "babys_breath": r.random() < 0.7,
+            "intensity": round(r.uniform(0.3, 0.8), 2), "size": r.choice(list(SIZES)),
+            "wrap_style": r.choice(WRAP_STYLES[1:] + ["Paper"]),
+            "wrap_texture": r.choice(WRAP_TEXTURES), "wrap_color": r.choice(list(WRAP_COLORS)),
+            "bow_style": r.choice(BOW_STYLES[1:]), "bow_color": r.choice(list(BOW_COLORS))}
+
+
+# -----------------------------------------------------------------------------
+#  colour ramps
+# -----------------------------------------------------------------------------
+def _mix(a, b, t):
+    return tuple(int(round(x + (y - x) * t)) for x, y in zip(a, b))
+
+
+def color_ramp(base, intensity):
+    """5 tones (core, inner, mid, outer, tip) from one base colour.
+    intensity 0 = soft pastel, 0.5 = natural, 1 = vivid."""
+    import colorsys
+    r, g, b = (c / 255.0 for c in base)
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    s = min(1.0, s * (0.35 + 1.3 * intensity))
+    pale = s < 0.15 and v > 0.85
+    v_mid = min(1.0, v * (1.06 - 0.12 * intensity) if not pale else v)
+    mid = tuple(int(c * 255) for c in colorsys.hsv_to_rgb(h, s, v_mid))
+    depth = 0.86 if pale else 0.60 - 0.12 * (intensity - 0.5)
+    core = tuple(int(c * 255) for c in colorsys.hsv_to_rgb(h, min(1, s * 1.15), v_mid * depth))
+    inner = _mix(core, mid, 0.55)
+    outer = _mix(mid, (255, 255, 255), 0.13)
+    tip = _mix(mid, (255, 255, 255), 0.30 if not pale else 0.5)
+    if pale:
+        core = _mix(mid, (214, 198, 150), 0.45)
+        inner = _mix(mid, (226, 214, 178), 0.35)
+    return [core, inner, mid, outer, tip]
+
+
+# =============================================================================
+#  BOUQUET COMPONENTS  (each is a shape rule: "is this cell inside me?")
 # =============================================================================
 def rose_fn(s, colors, twist):
     """LEGO rose: a centre bud + four rings of stepped, flaring petals with a
@@ -317,12 +420,10 @@ def rose_fn(s, colors, twist):
         th = np.arctan2(w, u)
         out = np.zeros(u.shape, np.uint8)
         vs = v / s
-        # five-pointed sepal star + receptacle
         star = 2.0 + 4.6 * np.clip(np.cos(5 * (th + twist)), 0, 1) ** 3
         sep = (vs > -2.7) & (vs < -1.7) & (r < star * s)
         rec = (vs > -3.6) & (vs <= -1.7) & (r < 2.2 * s)
         out[sep | rec] = PAL_INDEX["sepal"]
-        # tight spiral centre
         spiral_r = (1.0 + 0.55 * ((th + twist) % (2 * np.pi)) / (2 * np.pi)) * s
         cen = ((r < 1.0 * s) & (vs > -1.7) & (vs < 4.4)) | \
               ((np.abs(r - spiral_r) < 0.6) & (vs > -1.7) & (vs < 5.0))
@@ -344,15 +445,17 @@ def rose_fn(s, colors, twist):
     return fn, 9.0 * s
 
 
-def cream_flower_fn(s, twist):
-    """Ivory flower: two rings of broad cupped petals around a studded centre."""
+def blossom_fn(s, colors, twist):
+    """Blossom: two rings of broad cupped petals around a studded centre."""
+    petal, petal2 = colors[2], colors[4]
+
     def fn(u, v, w):
         r = np.sqrt(u * u + w * w)
         th = np.arctan2(w, u)
         out = np.zeros(u.shape, np.uint8)
         for (n, rmax, rmid, half, cup, lift, col, off) in (
-                (6, 6.4, 3.5, 2.5, 0.075, 0.0, "cr_pet", 0.0),
-                (5, 4.2, 2.4, 1.8, 0.16, 0.8, "cr_pet2", 0.6)):
+                (6, 6.4, 3.5, 2.5, 0.075, 0.0, petal, 0.0),
+                (5, 4.2, 2.4, 1.8, 0.16, 0.8, petal2, 0.6)):
             seg = 2 * np.pi / n
             d = ((th + twist + off) % seg) - seg / 2
             perp = r * np.abs(np.sin(d))
@@ -370,6 +473,91 @@ def cream_flower_fn(s, twist):
         out[rec & (out == 0)] = PAL_INDEX["sepal"]
         return out
     return fn, 8.0 * s
+
+
+def tulip_fn(s, colors, twist):
+    """Tulip: a deep cup of 3 outer + 3 inner pointed petals."""
+    core, c_in, c_mid, c_out, c_tip = colors
+    H = 7.6 * s
+
+    def fn(u, v, w):
+        r = np.sqrt(u * u + w * w)
+        th = np.arctan2(w, u)
+        out = np.zeros(u.shape, np.uint8)
+        t = np.clip(v / H, 0, 1)
+        prof = (1.5 + 2.3 * np.sin(np.minimum(t * 1.25, 1.0) * np.pi * 0.62)) * s
+        for li, (rad_off, top_off, ang, col) in enumerate(((0.0, 0.0, 0.0, c_mid),
+                                                           (-1.0, -0.9, np.pi / 3, c_in))):
+            R = prof + rad_off
+            seg = 2 * np.pi / 3
+            ph = ((th + twist + ang) % seg) / seg
+            top = H + top_off * s - 2.6 * s * (2 * ph - 1) ** 2
+            m = (np.abs(r - R) < 0.62) & (v >= 0) & (v <= top)
+            out[m & (out == 0)] = PAL_INDEX[col]
+            tip = m & (v > top - 1.1)
+            out[tip & (out == PAL_INDEX[col])] = PAL_INDEX[c_out if li == 0 else c_mid]
+        base = (v >= -0.6) & (v < 1.0) & (r < prof)
+        out[base & (out == 0)] = PAL_INDEX[core]
+        out[(v > 0.3) & (v < 2.4 * s) & (r < 0.9 * s)] = PAL_INDEX["cr_stam"]
+        out[(v < -0.4) & (v > -2.6) & (r < 1.1)] = PAL_INDEX["stem"]
+        return out
+    return fn, 8.5 * s
+
+
+def daisy_fn(s, colors, twist):
+    """Daisy: many slim flat petals around a raised golden centre."""
+    petal, tip = colors[3], colors[4]
+
+    def fn(u, v, w):
+        r = np.sqrt(u * u + w * w)
+        th = np.arctan2(w, u)
+        out = np.zeros(u.shape, np.uint8)
+        n = 14
+        seg = 2 * np.pi / n
+        d = ((th + twist) % seg) - seg / 2
+        perp = r * np.abs(np.sin(d))
+        surf = 0.035 * r * r / s
+        m = (perp < 0.85 * s) & (r > 1.6 * s) & (r < 6.3 * s) & (np.abs(v - surf) < 0.6)
+        out[m] = PAL_INDEX[petal]
+        out[m & (r > 5.0 * s)] = PAL_INDEX[tip]
+        ctr = (r < 1.9 * s) & (v > -0.3) & (v < (1.5 - 0.25 * (r / s) ** 2 / 3.6) * s + 0.4)
+        out[ctr] = PAL_INDEX["daisy_ctr"]
+        out[ctr & (r > 1.2 * s)] = PAL_INDEX["daisy_ring"]
+        out[(v < -0.3) & (v > -1.6) & (r < 1.5 * s) & (out == 0)] = PAL_INDEX["sepal"]
+        return out
+    return fn, 7.5 * s
+
+
+def lavender_fn(s, colors, twist):
+    """Lavender: a little cluster of three tall spikes of stacked bud rings."""
+    c_in, c_mid, c_tip = colors[1], colors[2], colors[4]
+    spikes = [(0.0, 0.0, 11.0), (2.3, 0.0, 9.0), (-1.2, 2.0, 9.8)]
+    ca, sa = math.cos(twist), math.sin(twist)
+
+    def fn(u, v, w):
+        out = np.zeros(u.shape, np.uint8)
+        for (ox, oz, hgt) in spikes:
+            px, pz = (ox * ca - oz * sa) * s, (ox * sa + oz * ca) * s
+            lean = np.clip(v, 0, None) / (hgt * s) * 0.9
+            du = u - px * (1 + lean)
+            dw = w - pz * (1 + lean)
+            r = np.sqrt(du * du + dw * dw)
+            th = np.arctan2(dw, du)
+            H = hgt * s
+            t = np.clip(v / H, 0, 1)
+            rad = (1.35 - 0.7 * t) * s
+            whorl = (np.floor(v / 1.0) % 2 == 0)
+            bump = 0.4 * np.clip(np.cos(4 * th + v * 1.3), 0, 1)
+            m = (v >= 2.0) & (v <= H) & (r < rad + bump * whorl)
+            out[m] = np.where(whorl[m], PAL_INDEX[c_mid], PAL_INDEX[c_in])
+            out[m & (v > H - 1.6)] = PAL_INDEX[c_tip]
+            out[(v < 2.0) & (v > -3.0) & (r < 0.75) & (out == 0)] = PAL_INDEX["stem"]
+        return out
+    return fn, 13.0 * s
+
+
+FLOWER_FNS = {"Roses": rose_fn, "Blossoms": blossom_fn, "Tulips": tulip_fn,
+              "Daisies": daisy_fn, "Lavender": lavender_fn}
 
 
 def bud_fn(s, colors):
@@ -421,226 +609,318 @@ def capsule_fn(a, b, radius, color):
 
 
 # -----------------------------------------------------------------------------
-WRAP_Y0, WRAP_Y1 = 6.0, 37.0
+#  layout of one bouquet size  (all dimensions scale with the dome radius R)
+# -----------------------------------------------------------------------------
+class Layout:
+    def __init__(self, R, wrap_style):
+        self.R = R
+        self.y0 = 6.0
+        self.y1 = self.y0 + 13.0 + 0.75 * R          # top of the wrapping
+        H = self.y1 - self.y0
+        self.a = 0.34 * min(1.0, 31.0 / H) * (H / 31.0) ** 0.5
+        self.b = max(0.0, (0.83 * R - 3.0 - self.a * H) / (H * H))
+        self.C = np.array([0.0, self.y1 + 0.5 * R, 0.0])   # dome centre
+        self.gather = np.array([0.0, self.y0 + 0.45 * H, 0.0])
+        self.rib_y = self.y0 + 0.23 * H
+        self.wrap_style = wrap_style
+        self.band_extra = {"None": None, "Paper": 3.1, "Cone": 1.7, "Ruffle": 2.2}[wrap_style]
+
+    def wrap_r(self, y):
+        t = np.clip(np.asarray(y, np.float64) - self.y0, 0, None)
+        return 3.0 + t * self.a + self.b * t * t
+
+    def band_r(self, y):
+        if self.band_extra is None:                        # tied around bare stems
+            return 2.6 + 0.0 * np.asarray(y, np.float64)
+        return self.wrap_r(y) + self.band_extra
+
+    def knot(self):
+        ky = self.rib_y + 1.5
+        return np.array([0.0, ky, float(self.band_r(ky)) + 1.0])
 
 
-def wrap_r(y):
-    t = np.clip(np.asarray(y, np.float64) - WRAP_Y0, 0, None)
-    return 3.0 + t * 0.34 + 0.0068 * t * t        # slim cone with a soft tulip flare
+def wrap_pattern(texture, th, y, rho, layer, x, z):
+    """True where the secondary (pattern) colour is used."""
+    if texture == "Stripes":
+        return (np.floor((th + np.pi) / (2 * np.pi) * 26) % 2) == 0
+    if texture == "Dots":
+        uu = (th * rho) % 4.0 - 2.0
+        vv = y % 4.0 - 2.0
+        uu2 = ((th * rho + 2.0) % 4.0) - 2.0
+        row = (np.floor(y / 4.0) % 2) == 0
+        return np.where(row, uu * uu + vv * vv < 1.6, uu2 * uu2 + vv * vv < 1.6)
+    if texture == "Speckle":
+        hsh = (np.floor(x) * 73856093 + np.floor(y) * 19349663 + np.floor(z) * 83492791)
+        return (np.abs(hsh) % 100) < 13
+    if texture == "Two-tone":
+        return np.full(np.shape(th), layer % 2 == 1)
+    return np.zeros(np.shape(th), bool)
 
 
-N_SHEETS = 6
-SHEET_HW = math.radians(54)
+def wrapper_fn(L, texture):
+    """Paper: six overlapping pleated sheets with pointed tips (layered).
+    Cone: one smooth sheet with a slanted rim and a folded cuff.
+    Ruffle: two ruffled, flaring layers with wavy edges."""
+    style = L.wrap_style
+    main, alt, lining = PAL_INDEX["wr_main"], PAL_INDEX["wr_alt"], PAL_INDEX["wr_lining"]
 
+    def colour(m, th, y, rho, layer, x, z, out):
+        pat = wrap_pattern(texture, th, y, rho, layer, x, z)
+        out[m] = np.where(pat[m], alt, main)
 
-def wrapper_fn():
-    """Folded, layered paper wrap: an inner lining cone + six overlapping
-    pleated sheets with pointed, stepped tips; widest at the top."""
     def fn(x, y, z):
         out = np.zeros(x.shape, np.uint8)
+        if style == "None":
+            return out
         rho = np.sqrt(x * x + z * z)
         th = np.arctan2(z, x)
-        rb = wrap_r(y)
-        lining = (np.abs(rho - rb) < 0.7) & (y > WRAP_Y0) & (y < WRAP_Y1 + 2)
-        out[lining] = PAL_INDEX["wr_lining"]
-        for i in range(N_SHEETS):
-            c = math.radians(15 + i * 360 / N_SHEETS)
-            d = np.angle(np.exp(1j * (th - c)))
-            k = np.clip(1 - np.abs(d) / SHEET_HW, 0, 1)
-            layer = 0.9 if i % 2 else 1.7
-            fold = 0.45 * k + 0.25 * np.abs(np.sin(d * 3.0))     # soft pleats
-            R = rb + layer + fold
-            top = WRAP_Y1 - 1 + 8.0 * k ** 1.3 + (1.5 if i % 2 else 0)
-            m = (k > 0) & (np.abs(rho - R) < 0.72) & (y > WRAP_Y0) & (y < top)
-            col = ("wr_cream", "wr_blush", "wr_muted")[i % 3]
-            out[m] = PAL_INDEX[col]
+        rb = L.wrap_r(y)
+        if style == "Paper":
+            lin = (np.abs(rho - rb) < 0.7) & (y > L.y0) & (y < L.y1 + 2)
+            out[lin] = lining
+            n = 6 if L.R < 27 else 7
+            hw = math.radians(54 * 6 / n)
+            for i in range(n):
+                c = math.radians(15 + i * 360 / n)
+                d = np.angle(np.exp(1j * (th - c)))
+                k = np.clip(1 - np.abs(d) / hw, 0, 1)
+                layer = 0.9 if i % 2 else 1.7
+                fold = 0.45 * k + 0.25 * np.abs(np.sin(d * 3.0))
+                R = rb + layer + fold
+                top = L.y1 - 1 + (5 + 0.13 * L.R) * k ** 1.3 + (1.5 if i % 2 else 0)
+                m = (k > 0) & (np.abs(rho - R) < 0.72) & (y > L.y0) & (y < top)
+                colour(m, th, y, rho, i, x, z, out)
+        elif style == "Cone":
+            front = np.sin(th)                       # +1 at the front (+z)
+            top = L.y1 + 2.5 - 5.0 * front
+            lin = (np.abs(rho - rb) < 0.7) & (y > L.y0) & (y < top)
+            out[lin] = lining
+            shell = (np.abs(rho - (rb + 1.1)) < 0.72) & (y > L.y0) & (y < top)
+            colour(shell, th, y, rho, 0, x, z, out)
+            cuff = shell & (y > top - 3.2)          # folded-over cuff in the 2nd colour
+            out[cuff] = alt if texture != "Two-tone" else main
+            if texture == "Two-tone":
+                out[shell & ~cuff] = alt
+            seam = shell & (np.abs(np.angle(np.exp(1j * (th + np.pi / 2)))) < 0.06)
+            out[seam] = lining
+        elif style == "Ruffle":
+            lin = (np.abs(rho - rb) < 0.7) & (y > L.y0) & (y < L.y1)
+            out[lin] = lining
+            for li, (off, ph, top_add) in enumerate(((2.0, 0.0, 3.0), (0.9, 1.6, 6.0))):
+                flare = np.clip(y - (L.y1 - 6), 0, None) * 0.55
+                R = rb + off + 0.8 * np.sin(12 * th + ph) + flare
+                top = L.y1 + top_add + 1.3 * np.sin(12 * th + ph + 0.7)
+                m = (np.abs(rho - R) < 0.75) & (y > L.y0) & (y < top)
+                colour(m, th, y, rho, li, x, z, out)
         return out
     return fn
 
 
-RIB_Y = 13.0
-
-
-def ribbon_geometry():
-    rb = wrap_r(RIB_Y + 1.5) + 3.1
-    knot = np.array([0.0, RIB_Y + 1.5, rb + 1.0])
-    return rb, knot
-
-
-def ribbon_fn():
-    rb_mid, knot = ribbon_geometry()
+def ribbon_fn(L, style):
+    """None, Band (band + knot + short tails), Bow (classic), Grand (big bow)."""
+    knot = L.knot()
 
     def fn(x, y, z):
         out = np.zeros(x.shape, np.uint8)
+        if style == "None":
+            return out
+        main, dark = PAL_INDEX["ribbon"], PAL_INDEX["ribbon_d"]
         rho = np.sqrt(x * x + z * z)
-        rr = wrap_r(y) + 3.1
-        band = (np.abs(rho - rr) < 0.75) & (y > RIB_Y) & (y < RIB_Y + 4)
-        out[band] = PAL_INDEX["ribbon"]
+        bh = 4.0 if style != "Grand" else 5.0
+        rr = L.band_r(y)
+        band = (np.abs(rho - rr) < 0.75) & (y > L.rib_y) & (y < L.rib_y + bh)
+        out[band] = main
         kx, ky, kz = knot
-        # knot
-        kn = (np.abs(x) < 2.2) & (np.abs(y - ky) < 2.2) & (np.abs(z - kz) < 1.3)
-        out[kn] = PAL_INDEX["ribbon_d"]
-        # two stepped loops
+        ks = 2.2 if style != "Grand" else 2.8
+        kn = (np.abs(x) < ks) & (np.abs(y - ky) < ks) & (np.abs(z - kz) < 1.3)
+        out[kn] = dark
+        big = {"Band": 0.0, "Bow": 1.0, "Grand": 1.45}[style]
+        if big > 0:
+            for sd in (-1, 1):
+                cx, cy = kx + sd * 6.4 * big, ky + 2.0 * big
+                e = ((x - cx) / (6.0 * big)) ** 2 + ((y - cy) / (3.8 * big)) ** 2
+                zc = kz - 0.3 - 0.28 * np.abs(x - kx)
+                loop = (e > 0.42 if big < 1.2 else e > 0.55) & (e < 1.0) & \
+                    (np.abs(z - zc) < 1.4) & (sd * (x - kx) > 1.2)
+                out[loop] = main
+        tail_len = {"Band": 0.45, "Bow": 1.0, "Grand": 1.25}[style]
         for sd in (-1, 1):
-            cx, cy = kx + sd * 6.4, ky + 2.0
-            e = ((x - cx) / 6.0) ** 2 + ((y - cy) / 3.8) ** 2
-            zc = kz - 0.3 - 0.28 * np.abs(x - kx)
-            loop = (e > 0.42) & (e < 1.0) & (np.abs(z - zc) < 1.4) & (sd * (x - kx) > 1.2)
-            out[loop] = PAL_INDEX["ribbon"]
-            # tails with a V-notch
             a = np.array([kx + sd * 1.2, ky - 1.5, kz])
-            b = np.array([kx + sd * 5.0, 4.5, wrap_r(6) + 2.6])
+            end_y = ky - 1.5 - (ky - 1.5 - (L.y0 - 1.5)) * tail_len
+            b = np.array([kx + sd * (1.2 + 3.8 * tail_len), end_y,
+                          float(L.band_r(max(end_y, L.y0))) + 1.4])
             d = b - a
-            L = np.linalg.norm(d)
-            dn = d / L
+            Ln = np.linalg.norm(d)
+            dn = d / Ln
             px, py, pz = x - a[0], y - a[1], z - a[2]
-            t = (px * dn[0] + py * dn[1] + pz * dn[2]) / L
+            t = (px * dn[0] + py * dn[1] + pz * dn[2]) / Ln
             perp_xy = np.abs(px * dn[1] - py * dn[0])
-            qx, qy, qz = px - t * L * dn[0], py - t * L * dn[1], pz - t * L * dn[2]
-            dz = np.abs(qz)
+            qz = pz - t * Ln * dn[2]
             notch = (t > 0.86) & (perp_xy < (t - 0.86) / 0.14 * 1.6)
-            tail = (t > 0) & (t < 1) & (perp_xy < 1.6) & (dz < 0.7) & ~notch
-            out[tail] = PAL_INDEX["ribbon"]
+            tail = (t > 0) & (t < 1) & (perp_xy < 1.6) & (np.abs(qz) < 0.7) & ~notch
+            out[tail] = main
         return out
     return fn, knot
 
 
 # -----------------------------------------------------------------------------
-DOME_C = np.array([0.0, 49.0, 0.0])
-DOME_R = 24.0
-GATHER = np.array([0.0, 20.0, 0.0])
+def dome_slots(R, spacing=12.5):
+    """Evenly spaced flower positions on the dome: (polar deg, azimuth deg, ring)."""
+    slots = [(0.0, 0.0, 0)]
+    step = math.degrees(spacing / R)
+    n_rings = max(2, int(math.ceil(96.0 / step - 0.3)))
+    for ri in range(1, n_rings + 1):
+        p = 96.0 * ri / n_rings
+        cnt = max(3, int(round(2 * math.pi * R * math.sin(math.radians(p)) / spacing)))
+        off = 0.5 * (ri % 2)
+        for j in range(cnt):
+            slots.append((p, (j + off) * 360.0 / cnt + ri * 17.0, ri))
+    return slots, n_rings
 
 
-def build_bouquet():
-    g = VoxelGrid((-42, -2, -42), (42, 106, 42))
+def build_bouquet(design=None):
+    """Build the voxel bouquet for a design. Returns (grid, knot, palette)."""
+    global PAL_INDEX
+    D = copy_design(design or DEFAULT_DESIGN)
+    pal = Palette()
+    PAL_INDEX = pal.index
+    R = SIZES.get(D["size"], 24.0)
+    L = Layout(R, D["wrap_style"])
+    inten = float(D["intensity"])
+
+    # dynamic colours: flowers, wrapping, ribbon
+    def ramp_names(kind, cname):
+        names = []
+        for t, rgb in zip(("core", "in", "mid", "out", "tip"),
+                          color_ramp(FLOWER_COLORS[cname], inten)):
+            names.append(f"{kind}:{cname}:{t}")
+            pal.add(names[-1], rgb, studs=(t != "tip") and kind in ("Roses", "Tulips"))
+        return names
+    ramps = {}
+    for kind in D["kinds"]:
+        cname = D["colors"].get(kind, FLOWER_KINDS[kind][0])
+        options = MIXED_SET if cname == MIXED else [cname]
+        ramps[kind] = [ramp_names(kind, c) for c in options]
+    wc = WRAP_COLORS.get(D["wrap_color"], WRAP_COLORS["Cream"])
+    lum = (0.3 * wc[0] + 0.59 * wc[1] + 0.11 * wc[2]) / 255
+    if D["wrap_texture"] == "Two-tone":
+        alt = _mix(wc, (255, 255, 255), 0.45) if lum < 0.8 else _mix(wc, (120, 80, 90), 0.18)
+    else:
+        alt = _mix(wc, (255, 255, 255), 0.66) if lum < 0.55 else _mix(wc, (70, 40, 50), 0.42)
+    pal.add("wr_main", wc)
+    pal.add("wr_alt", alt)
+    pal.add("wr_lining", _mix(wc, (60, 40, 50), 0.22))
+    bc = BOW_COLORS.get(D["bow_color"], BOW_COLORS["Rose"])
+    pal.add("ribbon", bc, studs=False)
+    pal.add("ribbon_d", _mix(bc, (20, 10, 15), 0.22), studs=False)
+
+    ext = int(R + 20)
+    g = VoxelGrid((-ext, -4, -ext), (ext, int(L.C[1] + R + 16), ext))
     I = np.eye(3)
     rng = np.random.default_rng(RANDOM_SEED)
+    C = L.C
 
-    # --- foliage core (dark green blocks) - hides the stems inside the dome
+    # foliage core (hides the stems inside the dome)
+    fr = R - 6.0
+
     def foliage(x, y, z):
         d = np.sqrt(x * x + y * y + z * z)
-        m = (d < 18.0) & (y > -16)
+        m = (d < fr) & (y > -fr * 0.9)
         n = (np.floor(x / 2) + np.floor(y / 2) * 3 + np.floor(z / 2) * 7) % 3
         return np.where(m, np.where(n == 0, PAL_INDEX["foliage2"], PAL_INDEX["foliage"]),
                         0).astype(np.uint8)
-    g.paint(DOME_C, I, 19, foliage)
+    g.paint(C, I, fr + 1, foliage)
 
-    # --- wrapper (painted before flowers; flowers overwrite where they touch)
-    g.paint_world((-42, -2, -42), (42, 80, 42), wrapper_fn())
+    # wrapping
+    g.paint_world((-ext, -4, -ext), (ext, L.y1 + 16, ext), wrapper_fn(L, D["wrap_texture"]))
 
-    # --- stems out of the bottom
+    # stems out of the bottom
     for k in range(7):
         a = 2 * math.pi * k / 7
         p = np.array([1.8 * math.cos(a), 0, 1.8 * math.sin(a)]) if k < 6 else np.zeros(3)
-        fn, rad = capsule_fn((0, 0, 0), (p[0] * 0.3, 30, p[2] * 0.3), 1.05, "stem")
+        fn, rad = capsule_fn((0, 0, 0), (p[0] * 0.3, L.gather[1] + 1.5, p[2] * 0.3), 1.05,
+                             "stem")
         g.paint(p + np.array([0, -1.5, 0]), I, rad, fn, only_empty=True)
 
-    heads = []           # (position, axis) for stems
-
-    # --- roses
-    roses = [(0, 0, 1.2, "dusty")]
-    for i, pal in enumerate(["deep", "blush", "dusty", "deep", "blush"]):
-        roses.append((33, 0 + i * 72, 1.02, pal))
-    for i, pal in enumerate(["blush", "dusty", "deep", "blush", "dusty", "deep"]):
-        roses.append((68, 30 + i * 60, 1.05, pal))
-    for i, (polar, az, sc, pal) in enumerate(roses):
+    heads = []
+    kinds = D["kinds"] or ["Roses"]
+    slots, n_rings = dome_slots(R)
+    base_scale = {13.0: 0.86, 18.0: 0.95}.get(R, 1.0)
+    for si, (polar, az, ring) in enumerate(slots):
+        kind = kinds[0] if si == 0 else kinds[(si + ring) % len(kinds)]
+        variants = ramps[kind]
+        colors = variants[(si + 2 * ring) % len(variants)]
+        size = FLOWER_KINDS[kind][1] * base_scale
+        if si == 0:
+            size *= 1.15 if kind == "Roses" else 1.05
+        elif ring == n_rings:
+            size *= 0.84
         axis = dir_from_angles(polar, az)
-        pos = DOME_C + axis * DOME_R
-        R = frame_from_up(axis) @ np.array(
-            [[math.cos(i), 0, math.sin(i)], [0, 1, 0], [-math.sin(i), 0, math.cos(i)]])
-        fn, rad = rose_fn(sc, ROSE_COLORS[pal], twist=i * 0.9)
-        g.paint(pos, R, rad, fn)
-        heads.append((pos - axis * 3.5 * sc, axis))
+        depth = {"Roses": 0.0, "Blossoms": 0.5, "Tulips": -1.5, "Daisies": 0.8,
+                 "Lavender": -1.0}[kind]
+        pos = C + axis * (R + depth - (1.5 if ring == n_rings else 0.0))
+        Rm = frame_from_up(axis) @ rot_y(si * 1.3)
+        fn, rad = FLOWER_FNS[kind](size, colors, twist=si * 0.9)
+        g.paint(pos, Rm, rad, fn)
+        heads.append((pos - axis * 3.0 * size, axis))
 
-    # --- ivory flowers between the two rose rings
-    for i in range(5):
-        axis = dir_from_angles(54, 36 + i * 72)
-        pos = DOME_C + axis * (DOME_R + 0.5)
-        fn, rad = cream_flower_fn(1.0, twist=i * 0.5)
-        g.paint(pos, frame_from_up(axis), rad, fn)
-        heads.append((pos - axis * 1.5, axis))
-    for i in range(3):
-        axis = dir_from_angles(90, 0 + i * 120 + 60)
-        pos = DOME_C + axis * (DOME_R - 1.0)
-        fn, rad = cream_flower_fn(0.8, twist=i)
-        g.paint(pos, frame_from_up(axis), rad, fn)
-
-    # --- small spray roses filling the middle band
-    for i, pal in enumerate(["blush", "deep", "dusty", "blush", "deep"]):
-        axis = dir_from_angles(51, 0 + i * 72)
-        pos = DOME_C + axis * (DOME_R - 0.5)
-        fn, rad = rose_fn(0.72, ROSE_COLORS[pal], twist=i * 1.1)
-        g.paint(pos, frame_from_up(axis) @ rot_y(i * 0.8), rad, fn)
-        heads.append((pos - axis * 2.5, axis))
-
-    # --- lower ring just above the wrapper rim: smaller roses + ivory blooms
-    low_pals = ["deep", "blush", "dusty", "deep", "blush", "dusty"]
-    for i in range(12):
-        az = 15 + i * 30
-        axis = dir_from_angles(94 + (i % 2) * 4, az)
-        if i % 2 == 0:
-            pos = DOME_C + axis * (DOME_R - 1.5)
-            R = frame_from_up(axis) @ rot_y(i * 1.3)
-            fn, rad = rose_fn(0.78, ROSE_COLORS[low_pals[(i // 2) % 6]], twist=i * 0.7)
-            g.paint(pos, R, rad, fn)
-        else:
-            pos = DOME_C + axis * (DOME_R - 2.0)
-            fn, rad = cream_flower_fn(0.78, twist=i * 0.4)
+    # rose buds above the top
+    if "Roses" in kinds:
+        for i in range(4):
+            axis = dir_from_angles(18 + 0.2 * R, 36 + i * 90)
+            pos = C + axis * (R + 5.5)
+            fn, rad = bud_fn(0.85, ramps["Roses"][i % len(ramps["Roses"])])
             g.paint(pos, frame_from_up(axis), rad, fn)
-        heads.append((pos - axis * 2.5, axis))
+            heads.append((pos, axis))
 
-    # --- buds rising above the dome
-    for i, pal in enumerate(["blush", "dusty", "deep", "blush"]):
-        axis = dir_from_angles(23, 36 + i * 90)
-        pos = DOME_C + axis * (DOME_R + 5.5)
-        fn, rad = bud_fn(0.85, ROSE_COLORS[pal])
-        g.paint(pos, frame_from_up(axis), rad, fn)
-        heads.append((pos, axis))
+    # baby's breath between the rings
+    if D["babys_breath"]:
+        for ri in range(1, n_rings + 1):
+            p = 96.0 * (ri - 0.5) / n_rings
+            cnt = max(3, int(round(2 * math.pi * R * math.sin(math.radians(p)) / 16)))
+            for j in range(cnt):
+                axis = dir_from_angles(p, (j + 0.25) * 360 / cnt + ri * 31)
+                base = C + axis * (R + 1.2)
+                pts = [base + unit(rng.normal(size=3) + axis * 1.6) * rng.uniform(0.5, 3.0)
+                       for _ in range(12)]
+                g.set_points(np.array(pts), "white")
 
-    # --- baby's breath sprigs (single white blocks on tiny stems)
-    for i in range(10):
-        axis = dir_from_angles(78 + (i % 2) * 10, 6 + i * 36)
-        base = DOME_C + axis * (DOME_R + 1.5)
-        pts = []
-        for _ in range(16):
-            v = unit(rng.normal(size=3) + axis * 1.6)
-            pts.append(base + v * rng.uniform(0.5, 3.2))
-        g.set_points(np.array(pts), "white")
-
-    # --- stems from every head to the gathering point (hidden in foliage/wrap)
+    # stems from every head to the gathering point
     for pos, axis in heads:
-        fn, rad = capsule_fn((0, 0, 0), GATHER - pos, 1.0, "stem")
+        fn, rad = capsule_fn((0, 0, 0), L.gather - pos, 1.0, "stem")
         g.paint(pos, I, rad, fn, only_empty=True)
 
-    # --- leaves: a collar around the rim + some between flowers
-    for k in range(12):
-        az = math.radians(k * 30 + 8)
+    # leaves: a collar under the flowers + a few between them
+    n_collar = max(8, int(round(12 * R / 24)))
+    for k in range(n_collar):
+        az = math.radians(k * 360 / n_collar + 8)
         out = np.array([math.cos(az), 0, math.sin(az)])
         side = np.array([-math.sin(az), 0, math.cos(az)])
         u = unit(out * 0.92 + np.array([0, 0.30, 0]))
         nrm = unit(np.cross(side, u))
         if nrm[1] < 0:
             nrm = -nrm
-        R = np.column_stack([u, nrm, side])
-        base = np.array([0, WRAP_Y1 + 5, 0]) + out * 15.0
-        fn, rad = leaf_fn(13 if k % 2 else 11, 3.7, -0.22)
-        g.paint(base, R, rad, fn, only_empty=True)
-    for k in range(11):
-        az = math.radians(k * 60 if k < 6 else 54 + (k - 6) * 72)
-        axis = dir_from_angles(62, k * 60 + 2) if k < 6 else dir_from_angles(42, 54 + (k - 6) * 72)
+        Rm = np.column_stack([u, nrm, side])
+        base = np.array([0, L.y1 + 5, 0]) + out * (0.62 * R)
+        fn, rad = leaf_fn((13 if k % 2 else 11) * min(1.0, R / 20), 3.7, -0.22)
+        g.paint(base, Rm, rad, fn, only_empty=True)
+    for k in range(max(4, int(R / 3))):
+        az_d = k * 360 / max(4, int(R / 3)) + 23
+        axis = dir_from_angles(40 + (k % 2) * 25, az_d)
+        az = math.radians(az_d)
         side = np.array([-math.sin(az), 0, math.cos(az)])
         u = unit(axis + np.array([0, 0.3, 0]))
         nrm = unit(np.cross(side, u))
         if nrm[1] < 0:
             nrm = -nrm
-        R = np.column_stack([u, nrm, side])
         fn, rad = leaf_fn(9, 2.8, -0.18)
-        g.paint(DOME_C + axis * (DOME_R - 3), R, rad, fn, only_empty=True)
+        g.paint(C + axis * (R - 3), np.column_stack([u, nrm, side]), rad, fn,
+                only_empty=True)
 
-    # --- ribbon + bow (on top of everything)
-    fn, knot = ribbon_fn()
-    g.paint_world((-42, -2, -42), (42, 60, 42), fn)
-    return g, knot
+    # ribbon + bow
+    fn, knot = ribbon_fn(L, D["bow_style"])
+    g.paint_world((-ext, -4, -ext), (ext, L.y1 + 10, ext), fn)
+    return g, knot, pal
 
 
 # -----------------------------------------------------------------------------
@@ -722,19 +1002,9 @@ def build_tag(knot, text):
 # =============================================================================
 #  MESHING: exposed faces + vertex ambient occlusion + brick seams + studs
 # =============================================================================
-def palette_arrays():
-    lin = np.zeros((len(PAL_NAMES) + 1, 3), np.float32)
-    stud = np.zeros(len(PAL_NAMES) + 1, bool)
-    for n, i in PAL_INDEX.items():
-        c, st = PALETTE[n]
-        lin[i] = (np.array(c, np.float32) / 255.0) ** 2.2
-        stud[i] = st
-    return lin, stud
-
-
-def mesh_grid(grid, allow_studs=True, seed=1):
+def mesh_grid(grid, allow_studs=True, seed=1, palette=None):
     """Returns (vertices[N,16] float32, indices uint32, stud instances[M,6])."""
-    lin, stud_ok = palette_arrays()
+    lin, stud_ok = (palette or STATIC).arrays()
     D = np.pad(grid.data, 2)
     O = D > 0
     rng = np.random.default_rng(seed)
@@ -1060,11 +1330,13 @@ class Renderer:
                     prog[k].value = v
 
     def render(self, target, size, yaw, pitch_deg, zoom, focus, dist_mul, part_models,
-               shadows=True):
-        """part_models: {part name: extra 4x4 matrix (model space) or None = hidden}"""
+               shadows=True, view=None, shift_x=0.0):
+        """part_models: {part name: extra 4x4 matrix (model space) or None = hidden}
+        view: centre / cam_dist / width / height / radius (smoothed by the app)
+        shift_x: horizontal screen offset in NDC (to make room for a side panel)"""
         ctx = self.ctx
         mgl = self.mgl
-        sc = self.scene
+        sc = view or self.scene
         c = sc["center"]
         model = np.eye(4)
         model[:3, :3] = rot_y(yaw)
@@ -1082,7 +1354,9 @@ class Renderer:
         tgt = np.asarray(focus, np.float64)
         eye = tgt + dist * np.array([0.0, math.sin(el), math.cos(el)])
         w, h = size
-        vp = perspective(CAMERA_FOV_DEG, w / h, max(1.0, dist - 120), dist + 160) @ \
+        shift = np.eye(4)
+        shift[0, 3] = shift_x
+        vp = shift @ perspective(CAMERA_FOV_DEG, w / h, max(1.0, dist - 140), dist + 180) @ \
             look_at(eye, tgt)
         # light (fixed in the studio, object rotates under it)
         key_dir = unit([-0.55, 0.80, 0.62])
@@ -1129,12 +1403,15 @@ class Renderer:
 # =============================================================================
 #  SCENE ASSEMBLY
 # =============================================================================
-def build_scene(log=print):
+FRAME_MIN_HEIGHT = 80.0     # small bouquets look small instead of being zoomed up
+
+
+def build_scene(design=None, log=print):
     t0 = time.perf_counter()
     log("building voxel bouquet ...")
-    g, knot = build_bouquet()
+    g, knot, pal = build_bouquet(design)
     log("meshing ...")
-    V, I, S = mesh_grid(g, seed=RANDOM_SEED)
+    V, I, S = mesh_grid(g, seed=RANDOM_SEED, palette=pal)
     occ = np.array(np.nonzero(g.data)).T + g.lo
     lo, hi = occ.min(0), occ.max(0) + 1
     center = (lo + hi) / 2.0
@@ -1142,12 +1419,18 @@ def build_scene(log=print):
     radius = float(np.linalg.norm(hi - lo) / 2)
     width = float(2 * np.sqrt((occ[:, 0] + 0.5 - center[0]) ** 2 +
                               (occ[:, 2] + 0.5 - center[2]) ** 2).max())
-    cam_dist = (height / FILL_FRACTION) / 2 / math.tan(math.radians(CAMERA_FOV_DEG) / 2)
+    frame_h = max(height, FRAME_MIN_HEIGHT)
+    cam_dist = (frame_h / FILL_FRACTION) / 2 / math.tan(math.radians(CAMERA_FOV_DEG) / 2)
     log(f"  {len(V)//4} bouquet faces, {len(S)} studs "
         f"({time.perf_counter() - t0:.1f}s)")
     return {"parts": {"bouquet": (V, I, S, 1.0)}, "knot": knot,
             "center": center, "radius": radius, "cam_dist": cam_dist,
-            "height": height, "width": width}
+            "height": frame_h, "width": width}
+
+
+def _build_job(design):
+    """Runs in a helper process so the window stays smooth while building."""
+    return build_scene(design, log=lambda m: None)
 
 
 def make_tag(scene, text):
@@ -1202,6 +1485,86 @@ class Overlay:
 
 
 # =============================================================================
+#  PIXEL ART for the interface (same block language as the bouquet)
+# =============================================================================
+#  letters: a-e = flower colour ramp (core, inner, mid, outer, tip)
+#           G/g = greens, Y/y = golden centre, W = white, F = flower pink,
+#           P/p = wrapping colour (light / dark), R/r = ribbon, k = knot
+PIX_ICONS = {
+    "Roses": ["...cddddc...", "..cdccccdc..", ".cdcbbbbcdc.", ".dcbaaaabcd.",
+              ".dcbabbabcd.", ".dcbaaaabcd.", ".cdcbbbbcdc.", "..cdccccdc..",
+              "...cddddc...", ".gg..GG..gg.", "..gggGGggg..", ".....GG....."],
+    "Blossoms": ["....cddc....", "...cddddc...", ".cdc.dd.cdc.", "cdddcYYcdddc",
+                 "cddcYyyYcddc", ".ccdcYYcdcc.", "..cddccddc..", ".cddc..cddc.",
+                 ".cdc....cdc.", "..c..GG..c..", ".....GG.....", ".....GG....."],
+    "Tulips": ["...d.dd.d...", "..dcdccdcd..", "..dccbbccd..", "..dcbbbbcd..",
+               "..dcbbbbcd..", "...dccccd...", "....dddd....", ".....GG.....",
+               "..gg.GG.....", "...ggGG.gg..", ".....GGgg...", ".....GG....."],
+    "Daisies": [".....ee.....", "..ee.ee.ee..", "..eee..eee..", "...e.YY.e...",
+                "eee.YyyY.eee", "eee.YyyY.eee", "...e.YY.e...", "..eee..eee..",
+                "..ee.ee.ee..", ".....ee.....", ".....GG.....", ".....GG....."],
+    "Lavender": ["....e...e...", "...dd..dd...", "....c...c...", "...dd..dd.e.",
+                 "....c...c.dd", "...dd..dd..c", "....c...c.dd", "...dd..dd..c",
+                 "....G...G..G", "....G..G..G.", ".....G.G.G..", "......GGG..."],
+    "Baby's breath": ["..W..W...W..", ".WWW.W..WWW.", "..W.WWW..W..", "....GW.W....",
+                      "..W..G.WWW..", ".WWW.G..G...", "..W..G.G....", "...G.GG.....",
+                      "....GG......", ".....G......", ".....G......", ".....G......"],
+    # wrapping styles (P = wrap colour)
+    "None": ["..FFFFFFFF..", ".FFFFFFFFFF.", ".FFFFFFFFFF.", "..FFFFFFFF..",
+             "...GGGGGG...", "....GGGG....", "....GGGG....", "....RRRR....",
+             "....GGGG....", "....GGGG....", "....GGGG....", "............"],
+    "Paper": ["..FFFFFFFF..", ".PFFFFFFFFP.", ".PPFFFFFFPP.", ".PPPpPPpPPP.",
+              "..PPpPPpPP..", "..PPPpPPPP..", "...PPpPPP...", "...RRRRRR...",
+              "....PPpP....", ".....PP.....", ".....GG.....", "............"],
+    "Cone": ["..FFFFFFFPP.", ".FFFFFFFPPP.", "PPFFFFFFPPP.", ".PPPPPPPPPP.",
+             ".PPPPPPPPP..", "..PPPPPPPP..", "..PPPPPPP...", "...RRRRRR...",
+             "...PPPPPP...", "....PPPP....", ".....GG.....", "............"],
+    "Ruffle": ["..FFFFFFFF..", "PpFFFFFFFFpP", "pPPFFFFFFPPp", "PpPpPpPpPpPp",
+               ".PPPPPPPPPP.", "..PPPPPPPP..", "...PPPPPP...", "...RRRRRR...",
+               "....PPPP....", ".....PP.....", ".....GG.....", "............"],
+    # bows (R = ribbon colour)
+    "bow:None": ["............", "....ssss....", "..ss....ss..", ".s......s.s.",
+                 ".s.....s..s.", "s.....s....s", "s....s.....s", ".s..s.....s.",
+                 ".s.s......s.", "..ss....ss..", "....ssss....", "............"],
+    "bow:Band": ["............", "............", "............", "............",
+                 "RRRRRkkRRRRR", "rrrrrkkrrrrr", "RRRRRkkRRRRR", ".....RR.....",
+                 "....R..R....", "...R....R...", "............", "............"],
+    "bow:Bow": ["............", "............", ".RRR....RRR.", "RrrrR..RrrrR",
+                "Rr..RkkR..rR", "Rr..RkkR..rR", "RrrrR..RrrrR", ".RRRR..RRRR.",
+                "....R..R....", "...R....R...", "..R......R..", "............"],
+    "bow:Grand": ["RRRR....RRRR", "RrrrR..RrrrR", "Rr..RRRR..rR", "Rr...kk...rR",
+                  "Rr...kk...rR", "Rr..RRRR..rR", "RrrrR..RrrrR", "RRRR.RR.RRRR",
+                  "....R..R....", "...R....R...", "..R......R..", ".R........R."],
+    # tabs
+    "tab:Flowers": ["...cddddc...", "..cdbbbbdc..", ".cdbaaaabdc.", ".dbaabbaabd.",
+                    ".dbaaaaaabd.", ".cdbbaabbdc.", "..cdbbbbdc..", "...cddddc...",
+                    ".....GG.....", "..ggGGG.....", "....GGGgg...", ".....GG....."],
+    "tab:Wrapping": "Paper", "tab:Bow": "bow:Bow",
+    "close": ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
+}
+
+BAR_ICONS = {
+    "pause": [".........", ".##...##.", ".##...##.", ".##...##.", ".##...##.", ".##...##.",
+              ".##...##.", ".##...##.", "........."],
+    "play": ["..#......", "..##.....", "..###....", "..####...", "..#####..", "..####...",
+             "..###....", "..##.....", "..#......"],
+    "minus": [".........", ".........", ".........", ".........", ".#######.", ".........",
+              ".........", ".........", "........."],
+    "plus": [".........", "....#....", "....#....", "....#....", ".#######.", "....#....",
+             "....#....", "....#....", "........."],
+    "reverse": ["..####.#.", ".#....##.", "#....###.", "#........", "#........", "#........",
+                ".#....#..", "..####...", "........."],
+    "palette": ["...###...", "..#####..", ".##.#.##.", ".#######.", "..#####..", "...###...",
+                "....#....", "..#.#.#..", "...###..."],
+    "pencil": ["......##.", ".....###.", "....###..", "...###...", "..###....", ".###.....",
+               ".##......", "#........", "........."],
+    "zoom": [".####....", "#....#...", "#....#...", "#....#...", "#....#...", ".####....",
+             ".....##..", "......##.", ".......##"],
+    "full": ["###...###", "#.......#", "#.......#", ".........", ".........", ".........",
+             "#.......#", "#.......#", "###...###"],
+}
+
+# =============================================================================
 #  INTERFACE DESIGN (control bar, help card, message dialog, toasts)
 # =============================================================================
 UI_TEXT = (246, 234, 238)
@@ -1230,64 +1593,101 @@ class UI:
     def S(self, v):
         return int(round(v * self.scale))
 
-    # ------------------------------------------------------------- icons
-    def icon(self, surf, kind, c, r, col):
-        pg = self.pg
-        x, y = c
-        k = r
-        if kind == "pause":
-            w = max(2, k // 3)
-            pg.draw.rect(surf, col, (x - k // 2 - 1, y - k // 2 - 1, w, k + 2), border_radius=2)
-            pg.draw.rect(surf, col, (x + k // 2 - w + 1, y - k // 2 - 1, w, k + 2), border_radius=2)
-        elif kind == "play":
-            pg.draw.polygon(surf, col, [(x - k // 2, y - k // 2 - 1), (x - k // 2, y + k // 2 + 1),
-                                        (x + k // 2 + 2, y)])
-        elif kind == "minus":
-            pg.draw.rect(surf, col, (x - k // 2, y - 1, k, 3), border_radius=1)
-        elif kind == "plus":
-            pg.draw.rect(surf, col, (x - k // 2, y - 1, k, 3), border_radius=1)
-            pg.draw.rect(surf, col, (x - 1, y - k // 2, 3, k), border_radius=1)
-        elif kind == "pencil":
-            pg.draw.line(surf, col, (x - k // 2, y + k // 2), (x + k // 2, y - k // 2), 3)
-            pg.draw.polygon(surf, col, [(x - k // 2 - 2, y + k // 2 + 2), (x - k // 2 + 3, y + k // 2),
-                                        (x - k // 2, y + k // 2 - 3)])
-        elif kind == "zoom":
-            pg.draw.circle(surf, col, (x - 2, y - 2), k // 2, 2)
-            pg.draw.line(surf, col, (x + k // 4, y + k // 4), (x + k // 2 + 2, y + k // 2 + 2), 3)
-        elif kind == "full":
-            a, b = k // 2 + 1, max(3, k // 3)
-            for sx in (-1, 1):
-                for sy in (-1, 1):
-                    cx, cy = x + sx * a, y + sy * a
-                    pg.draw.line(surf, col, (cx, cy), (cx - sx * b, cy), 2)
-                    pg.draw.line(surf, col, (cx, cy), (cx, cy - sy * b), 2)
-        elif kind == "reverse":
-            pg.draw.arc(surf, col, (x - k // 2, y - k // 2, k, k), 0.6, 5.6, 2)
-            pg.draw.polygon(surf, col, [(x + k // 2 + 1, y - 4), (x + k // 2 - 4, y - 5),
-                                        (x + k // 2, y + 1)])
+    # ------------------------------------------------------------- pixel drawing
+    def _stepped(self, rect, st):
+        """Outline points of a rectangle with stepped (pixel) corners."""
+        x, y, w, h = rect
+        st = max(1, min(st, w // 5, h // 5))
+        a, b = st, 2 * st
+        return [(x + b, y), (x + w - b, y), (x + w - b, y + a), (x + w - a, y + a),
+                (x + w - a, y + b), (x + w, y + b), (x + w, y + h - b), (x + w - a, y + h - b),
+                (x + w - a, y + h - a), (x + w - b, y + h - a), (x + w - b, y + h),
+                (x + b, y + h), (x + b, y + h - a), (x + a, y + h - a), (x + a, y + h - b),
+                (x, y + h - b), (x, y + b), (x + a, y + b), (x + a, y + a), (x + b, y + a)]
 
     def pill(self, surf, rect, fill, radius=None, width=0):
-        """Rounded rectangle, alpha-blended onto whatever is already drawn."""
+        """Panel / button shape with stepped pixel corners, alpha-blended."""
         pg = self.pg
         r = pg.Rect(rect)
-        rad = radius if radius is not None else r.h // 2
-        if len(fill) == 3 or fill[3] == 255:
-            pg.draw.rect(surf, fill, r, width, border_radius=rad)
+        if r.w <= 0 or r.h <= 0:
             return
-        tmp = pg.Surface(r.size, pg.SRCALPHA)
-        pg.draw.rect(tmp, fill, (0, 0, r.w, r.h), width, border_radius=rad)
+        rad = radius if radius is not None else r.h // 2
+        st = max(0, int(round(rad / 3)))
+        tmp = pg.Surface((r.w + 1, r.h + 1), pg.SRCALPHA)
+        if st == 0:
+            pg.draw.rect(tmp, fill, (0, 0, r.w, r.h), width)
+        else:
+            pts = self._stepped((0, 0, r.w, r.h), st)
+            if width:
+                pts = self._stepped((0, 0, r.w - 1, r.h - 1), st)
+            pg.draw.polygon(tmp, fill, pts, width)
         surf.blit(tmp, r.topleft)
 
     def outline(self, surf, rect, col, radius, width=1):
         self.pill(surf, rect, col, radius, width)
 
+    def pix(self, rows, colors, cell, alpha=255):
+        """Render a pixel-art bitmap as little bevelled bricks."""
+        key = (tuple(rows), tuple(sorted((k, tuple(v)) for k, v in colors.items())), cell,
+               alpha)
+        cache = self.__dict__.setdefault("_pix_cache", {})
+        if key in cache:
+            return cache[key]
+        pg = self.pg
+        h, w = len(rows), max(len(r) for r in rows)
+        surf = pg.Surface((w * cell, h * cell), pg.SRCALPHA)
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                c = colors.get(ch)
+                if c is None:
+                    continue
+                c = tuple(int(v) for v in c[:3])
+                X, Y = x * cell, y * cell
+                pg.draw.rect(surf, c + (alpha,), (X, Y, cell, cell))
+                if cell >= 3:
+                    hi = tuple(min(255, int(v + (255 - v) * 0.35)) for v in c) + (alpha,)
+                    lo = tuple(int(v * 0.68) for v in c) + (alpha,)
+                    pg.draw.rect(surf, hi, (X, Y, cell, 1))
+                    pg.draw.rect(surf, hi, (X, Y, 1, cell))
+                    pg.draw.rect(surf, lo, (X, Y + cell - 1, cell, 1))
+                    pg.draw.rect(surf, lo, (X + cell - 1, Y, 1, cell))
+        cache[key] = surf
+        return surf
+
+    def pixel_text(self, text, cell, color, shadow=True):
+        """Blocky text in the same 5-row pixel font as the tag."""
+        glyphs = [PIXEL_FONT.get(ch, PIXEL_FONT[" "]) for ch in text.upper()]
+        rows = ["" for _ in range(5)]
+        for i, g in enumerate(glyphs):
+            for r in range(5):
+                rows[r] += g[r] + ("." if i < len(glyphs) - 1 else "")
+        surf = self.pix(rows, {"#": color}, cell)
+        if not shadow:
+            return surf
+        pg = self.pg
+        out = pg.Surface((surf.get_width() + cell // 2 + 1, surf.get_height() + cell // 2 + 1),
+                         pg.SRCALPHA)
+        sh = self.pix(rows, {"#": tuple(int(v * 0.35) for v in color)}, cell)
+        out.blit(sh, (cell // 2 + 1, cell // 2 + 1))
+        out.blit(surf, (0, 0))
+        return out
+
+    # ------------------------------------------------------------- icons
+    def icon(self, surf, kind, c, r, col):
+        rows = BAR_ICONS.get(kind)
+        if rows is None:
+            return
+        cell = max(2, int(round(r / 6)))
+        im = self.pix(rows, {"#": col}, cell)
+        surf.blit(im, im.get_rect(center=c))
+
     def toggle(self, surf, rect, on, t):
         x, y, w, h = rect
         bg = tuple(int(a + (b - a) * t) for a, b in zip((90, 80, 86), UI_ACCENT))
-        self.pill(surf, rect, bg)
-        knob = h - 6
-        kx = x + 3 + int((w - knob - 6) * t)
-        self.pg.draw.circle(surf, (255, 255, 255), (kx + knob // 2, y + h // 2), knob // 2)
+        self.pill(surf, rect, bg + (255,), self.S(6))
+        knob = h - self.S(6)
+        kx = x + self.S(3) + int((w - knob - self.S(6)) * t)
+        self.pill(surf, (kx, y + self.S(3), knob, knob), (255, 255, 255, 255), self.S(3))
 
     # ------------------------------------------------------------- control bar
     def build_bar(self, st, hover):
@@ -1304,6 +1704,7 @@ class UI:
             ("faster", "plus", None, "Faster   ·   Right arrow"),
             ("reverse", "reverse", None, "Reverse direction   ·   R"),
             ("sep", None, None, None),
+            ("design", "palette", "Design", "Choose flowers, colours, wrapping   ·   D"),
             ("tag", "toggle", "Tag", "Show / hide the tag   ·   Tab"),
             ("write", "pencil", "Write", "Write your message   ·   Enter"),
             ("closeup", "zoom", "Close-up", "Look at the tag   ·   C"),
@@ -1350,7 +1751,7 @@ class UI:
                 self.toggle(surf, (cx, cy - S(10), S(34), S(20)), st["tag_on"], st["tag_t"])
                 cx += S(34) + S(8)
             elif ic == "?":
-                t = self.font(17, True).render("?", True, UI_TEXT)
+                t = self.pixel_text("?", max(2, S(3)), UI_TEXT, shadow=False)
                 surf.blit(t, t.get_rect(center=r.center))
                 continue
             elif ic:
@@ -1403,7 +1804,8 @@ class UI:
         pg = self.pg
         S = self.S
         left = [("Mouse", None), ("Drag", "Turn the bouquet"), ("Scroll", "Zoom in / out"),
-                ("Double-click", "Reset the view"), ("", None), ("Tag", None),
+                ("Double-click", "Reset the view"), ("", None), ("Bouquet", None),
+                ("D", "Design: flowers, wrapping"),
                 ("Tab", "Show / hide the tag"), ("Enter", "Write your message"),
                 ("C", "Close-up of the tag")]
         right = [("Rotation", None), ("Space", "Pause / play"), ("← →", "Slower / faster"),
@@ -1416,7 +1818,7 @@ class UI:
         surf = pg.Surface((W, H), pg.SRCALPHA)
         self.pill(surf, (0, 0, W, H), UI_PANEL, S(18))
         self.outline(surf, (0, 0, W, H), UI_LINE, S(18))
-        t = self.font(24, True).render("Controls", True, UI_TEXT)
+        t = self.pixel_text("CONTROLS", max(2, S(4)), UI_TEXT)
         surf.blit(t, (S(32), S(26)))
         t = self.font(14).render("Press H or Esc to close", True, UI_DIM)
         surf.blit(t, (W - S(32) - t.get_width(), S(34)))
@@ -1425,8 +1827,8 @@ class UI:
             y = S(84)
             for key, desc in entries:
                 if desc is None and key:
-                    surf.blit(self.font(13, True).render(key.upper(), True, UI_ACCENT),
-                              (x0, y + S(6)))
+                    surf.blit(self.pixel_text(key, max(2, S(2)), UI_ACCENT, False),
+                              (x0, y + S(8)))
                 elif key:
                     self.keycap(surf, key, x0, y)
                     surf.blit(self.font(15).render(desc, True, UI_TEXT), (x0 + S(118), y + S(2)))
@@ -1440,7 +1842,7 @@ class UI:
         surf = pg.Surface((W, H), pg.SRCALPHA)
         self.pill(surf, (0, 0, W, H), UI_PANEL, S(18))
         self.outline(surf, (0, 0, W, H), (240, 150, 176, 110), S(18))
-        surf.blit(self.font(20, True).render("Write your message", True, UI_TEXT), (S(28), S(22)))
+        surf.blit(self.pixel_text("WRITE YOUR MESSAGE", max(2, S(3)), UI_TEXT), (S(28), S(24)))
         cnt = self.font(13).render(f"{len(buf)} / {TAG_MAX_CHARS}", True, UI_DIM)
         surf.blit(cnt, (W - S(28) - cnt.get_width(), S(28)))
         box = pg.Rect(S(28), S(62), W - S(56), S(52))
@@ -1474,13 +1876,329 @@ class UI:
             bx = r.x - S(10)
         return surf, hits
 
+    # ------------------------------------------------------------- design panel
+    PANEL_W = 364
+    TABS = ["Flowers", "Wrapping", "Bow"]
+
+    def panel_width(self):
+        return self.S(self.PANEL_W)
+
+    def icon_colors(self, kind, cname, inten, wrap=None, bow=None, flower=None):
+        """Colour map for a pixel icon, using the user's current choices."""
+        base = FLOWER_COLORS.get(cname if cname != MIXED else "Dusty pink", (220, 130, 150))
+        core, c_in, mid, out, tip = color_ramp(base, inten)
+        if cname == MIXED:
+            out = color_ramp(FLOWER_COLORS["Blush"], inten)[2]
+            core = color_ramp(FLOWER_COLORS["Deep rose"], inten)[1]
+        wc = wrap or WRAP_COLORS["Blush"]
+        bc = bow or BOW_COLORS["Rose"]
+        fc = flower or (232, 120, 150)
+        return {"a": core, "b": c_in, "c": mid, "d": out, "e": tip,
+                "G": (84, 138, 78), "g": (128, 172, 104), "Y": (246, 196, 48),
+                "y": (204, 140, 30), "W": (250, 248, 240), "F": fc,
+                "P": wc, "p": tuple(int(v * 0.78) for v in wc),
+                "R": bc, "r": tuple(int(v * 0.8) for v in bc),
+                "k": tuple(int(v * 0.6) for v in bc), "s": (130, 112, 120), "#": UI_TEXT}
+
+    def _tile(self, surf, rect, icon_rows, colors, label, selected, hovered, enabled=True,
+              cell=None):
+        pg = self.pg
+        S = self.S
+        r = pg.Rect(rect)
+        if selected:
+            self.pill(surf, r, (255, 255, 255, 30), S(9))
+            self.outline(surf, r, UI_ACCENT + (255,), S(9), 2)
+        else:
+            self.pill(surf, r, UI_BTN_HOVER if (hovered and enabled) else UI_BTN, S(9))
+        lab_h = S(18) if label else 0
+        if cell is None:
+            cell = max(2, min((r.w - S(14)) // len(icon_rows[0]),
+                              (r.h - lab_h - S(14)) // len(icon_rows)))
+        alpha = 255 if (selected or (enabled and hovered)) else (150 if enabled else 70)
+        im = self.pix(icon_rows, colors, cell, alpha)
+        surf.blit(im, im.get_rect(center=(r.centerx, r.y + (r.h - lab_h) // 2 + S(2))))
+        if label:
+            f = self.font(12, True)
+            col = UI_TEXT if selected else (UI_DIM if enabled else (110, 96, 102))
+            t = f.render(label, True, col)
+            if t.get_width() > r.w - 6:
+                t = self.font(10, True).render(label, True, col)
+            surf.blit(t, t.get_rect(midbottom=(r.centerx, r.bottom - S(6))))
+
+    def _brick_swatch(self, surf, rect, col, selected, hovered, enabled=True, mixed=None):
+        pg = self.pg
+        S = self.S
+        r = pg.Rect(rect)
+        c = col if enabled else tuple(int(v * 0.35) for v in col)
+        if mixed:
+            n = len(mixed)
+            for i, mc in enumerate(mixed):
+                pg.draw.rect(surf, mc, (r.x + i * r.w // n, r.y, r.w // n + 1, r.h))
+        else:
+            pg.draw.rect(surf, c, r)
+        hi = tuple(min(255, int(v + (255 - v) * 0.4)) for v in (mixed[0] if mixed else c))
+        lo = tuple(int(v * 0.62) for v in (mixed[-1] if mixed else c))
+        pg.draw.rect(surf, hi, (r.x, r.y, r.w, 2))
+        pg.draw.rect(surf, hi, (r.x, r.y, 2, r.h))
+        pg.draw.rect(surf, lo, (r.x, r.bottom - 2, r.w, 2))
+        pg.draw.rect(surf, lo, (r.right - 2, r.y, 2, r.h))
+        st = max(3, r.w // 3)                    # the stud on top of the brick
+        sr = pg.Rect(0, 0, st, st)
+        sr.center = r.center
+        pg.draw.rect(surf, hi, sr)
+        pg.draw.rect(surf, lo, (sr.x + 1, sr.bottom - 1, sr.w - 1, 1))
+        if selected:
+            self.outline(surf, r.inflate(S(8), S(8)), UI_ACCENT + (255,), S(4), 2)
+        elif hovered and enabled:
+            self.outline(surf, r.inflate(S(6), S(6)), (255, 255, 255, 140), S(3), 1)
+
+    def _swatches(self, surf, x, y, w, names, colors_of, current, prefix, hover, hits,
+                  enabled=True, caption="Colour", mixed_of=None):
+        S = self.S
+        shown = current
+        for n in names:
+            if hover == (prefix, n):
+                shown = n
+        surf.blit(self.font(13).render(caption, True, UI_DIM), (x, y))
+        t = self.font(13, True).render(shown if enabled else "—", True,
+                                       UI_TEXT if enabled else UI_DIM)
+        surf.blit(t, (x + w - t.get_width(), y))
+        y += S(24)
+        size = S(20)
+        gap = (w - size) / max(1, len(names) - 1)
+        for i, n in enumerate(names):
+            r = self.pg.Rect(int(x + i * gap), y, size, size)
+            mixed = mixed_of(n) if mixed_of else None
+            self._brick_swatch(surf, r, colors_of(n), n == current and enabled,
+                               hover == (prefix, n), enabled, mixed)
+            if enabled:
+                hits.append(((prefix, n), r.inflate(S(6), S(6))))
+        return y + size
+
+    def _tile_row(self, surf, x, y, w, items, h, hover, hits, gap=None):
+        """items: (action, icon rows, colours, label, selected, enabled, cell)"""
+        S = self.S
+        gap = S(8) if gap is None else gap
+        n = len(items)
+        tw = (w - gap * (n - 1)) / n
+        for i, (act, rows, cols, label, sel, en, cell) in enumerate(items):
+            r = self.pg.Rect(int(x + i * (tw + gap)), y, int(tw), h)
+            self._tile(surf, r, rows, cols, label, sel, hover == act, en, cell)
+            if en:
+                hits.append((act, r))
+        return y + h
+
+    def build_panel(self, D, building, hover, scroll, view_h, tab="Flowers"):
+        """Design panel. Returns (surface, hits [(action, rect)], content height, scroll)."""
+        pg = self.pg
+        S = self.S
+        W = self.panel_width()
+        pad = S(20)
+        cw = W - 2 * pad
+        content = pg.Surface((W, S(1300)), pg.SRCALPHA)
+        hits = []
+        inten = D["intensity"]
+        wc = WRAP_COLORS.get(D["wrap_color"], WRAP_COLORS["Cream"])
+        bc = BOW_COLORS.get(D["bow_color"], BOW_COLORS["Rose"])
+        first = D["kinds"][0] if D["kinds"] else "Roses"
+        fcol = color_ramp(FLOWER_COLORS.get(D["colors"].get(first, "Pink"), (232, 120, 150))
+                          if D["colors"].get(first) != MIXED else FLOWER_COLORS["Dusty pink"],
+                          inten)[2]
+        y = pad
+
+        def heading(text, right=None):
+            nonlocal y
+            content.blit(self.pixel_text(text, max(2, S(2)), UI_ACCENT, False), (pad, y + S(2)))
+            if right:
+                t = self.font(13, True).render(right, True, UI_TEXT)
+                content.blit(t, (W - pad - t.get_width(), y))
+            y += S(22)
+
+        # header
+        content.blit(self.pixel_text("DESIGN", max(3, S(4)), UI_TEXT), (pad, y))
+        close = pg.Rect(W - pad - S(30), y - S(4), S(30), S(30))
+        self.pill(content, close, UI_BTN_HOVER if hover == ("close",) else UI_BTN, S(8))
+        im = self.pix(PIX_ICONS["close"], {"#": UI_TEXT}, max(2, S(2)))
+        content.blit(im, im.get_rect(center=close.center))
+        hits.append((("close",), close))
+        y += S(32)
+        status = "Building your bouquet…" if building else "Pick your flowers, wrapping and bow"
+        content.blit(self.font(13).render(status, True, UI_ACCENT if building else UI_DIM),
+                     (pad, y))
+        y += S(26)
+
+        # tabs
+        tab_cols = self.icon_colors(first, D["colors"].get(first, "Pink"), inten, wc, bc,
+                                    fcol)
+        tw = (cw - S(12)) // 3
+        for i, name in enumerate(self.TABS):
+            r = pg.Rect(pad + i * (tw + S(6)), y, tw, S(44))
+            sel = name == tab
+            if sel:
+                self.pill(content, r, UI_ACCENT + (255,), S(9))
+            else:
+                self.pill(content, r, UI_BTN_HOVER if hover == ("tab", name) else UI_BTN, S(9))
+            rows = PIX_ICONS["tab:" + name]
+            rows = PIX_ICONS[rows] if isinstance(rows, str) else rows
+            im = self.pix(rows, tab_cols, max(2, S(2)))
+            t = self.font(13, True).render(name, True, (40, 16, 26) if sel else UI_TEXT)
+            tot = im.get_width() + S(8) + t.get_width()
+            x0 = r.centerx - tot // 2
+            content.blit(im, im.get_rect(midleft=(x0, r.centery)))
+            content.blit(t, t.get_rect(midleft=(x0 + im.get_width() + S(8), r.centery)))
+            hits.append((("tab", name), r))
+        y += S(44) + S(18)
+
+        if tab == "Flowers":
+            heading("FLOWERS", f"{len(D['kinds'])} chosen")
+            names = list(FLOWER_KINDS) + ["Baby's breath"]
+            items = []
+            for name in names:
+                if name == "Baby's breath":
+                    sel = D["babys_breath"]
+                    cols = self.icon_colors("Roses", "White", inten)
+                    act = ("babys",)
+                    label = "Baby's breath"
+                else:
+                    sel = name in D["kinds"]
+                    cols = self.icon_colors(name, D["colors"].get(name, FLOWER_KINDS[name][0]),
+                                            inten)
+                    act = ("kind", name)
+                    label = name
+                items.append((act, PIX_ICONS[name], cols, label, sel, True, None))
+            y = self._tile_row(content, pad, y, cw, items[:3], S(92), hover, hits) + S(8)
+            y = self._tile_row(content, pad, y, cw, items[3:], S(92), hover, hits) + S(20)
+
+            for kind in D["kinds"]:
+                cur = D["colors"].get(kind, FLOWER_KINDS[kind][0])
+                y = self._swatches(
+                    content, pad, y, cw, FLOWER_SWATCHES,
+                    lambda n: color_ramp(FLOWER_COLORS.get(n, (200, 120, 140)), inten)[2],
+                    cur, "color:" + kind, hover, hits, True, kind,
+                    lambda n: ([color_ramp(FLOWER_COLORS[c], inten)[2] for c in MIXED_SET]
+                               if n == MIXED else None)) + S(16)
+
+            heading("COLOUR INTENSITY", f"{int(round(inten * 100))}%")
+            n_blocks = 20
+            bw_ = (cw - S(4) * (n_blocks - 1)) / n_blocks
+            lit = int(round(inten * n_blocks))
+            for i in range(n_blocks):
+                r = pg.Rect(int(pad + i * (bw_ + S(4))), y + S(4), int(bw_), S(14))
+                c = UI_ACCENT if i < lit else (70, 56, 64)
+                pg.draw.rect(content, c, r)
+                pg.draw.rect(content, tuple(min(255, v + 40) for v in c), (r.x, r.y, r.w, 2))
+            kx = int(pad + inten * cw)
+            knob = pg.Rect(0, 0, S(12), S(24))
+            knob.center = (min(max(kx, pad + S(6)), W - pad - S(6)), y + S(11))
+            pg.draw.rect(content, (255, 255, 255), knob)
+            pg.draw.rect(content, UI_ACCENT, knob, 2)
+            hits.append((("intensity",), pg.Rect(pad - S(10), y - S(4), cw + S(20), S(30))))
+            y += S(28)
+            t1 = self.font(12).render("Soft", True, UI_DIM)
+            t2 = self.font(12).render("Vivid", True, UI_DIM)
+            content.blit(t1, (pad, y))
+            content.blit(t2, (W - pad - t2.get_width(), y))
+            y += S(26)
+
+            heading("BOUQUET SIZE")
+            items = []
+            for i, name in enumerate(SIZES):
+                cell = max(2, S(2 + i * 0.75))
+                cols = self.icon_colors(first, "Pink", inten, wc, bc, fcol)
+                items.append((("size", name), PIX_ICONS["Paper"], cols, name, D["size"] == name,
+                              True, cell))
+            y = self._tile_row(content, pad, y, cw, items, S(90), hover, hits) + S(22)
+
+        elif tab == "Wrapping":
+            heading("WRAPPING STYLE")
+            cols = self.icon_colors(first, "Pink", inten, wc, bc, fcol)
+            items = [(("wrap_style", n), PIX_ICONS[n], cols, n, D["wrap_style"] == n, True, None)
+                     for n in WRAP_STYLES]
+            y = self._tile_row(content, pad, y, cw, items, S(92), hover, hits) + S(20)
+            wrap_on = D["wrap_style"] != "None"
+            heading("TEXTURE")
+            items = []
+            for n in WRAP_TEXTURES:
+                rows = []
+                for yy in range(8):
+                    row = ""
+                    for xx in range(8):
+                        if n == "Two-tone":
+                            on = yy < 4
+                        elif n == "Stripes":
+                            on = xx % 2 == 0
+                        elif n == "Dots":
+                            on = (xx % 4 == 1 and yy % 4 == 1) or (xx % 4 == 3 and yy % 4 == 3)
+                        elif n == "Speckle":
+                            on = (xx * 7 + yy * 13) % 9 == 0
+                        else:
+                            on = False
+                        row += "p" if on else "P"
+                    rows.append(row)
+                c2 = {"P": wc, "p": _mix(wc, (255, 255, 255), 0.55) if sum(wc) < 400
+                      else _mix(wc, (70, 40, 50), 0.4)}
+                items.append((("wrap_tex", n), rows, c2, n, D["wrap_texture"] == n and wrap_on,
+                              wrap_on, None))
+            y = self._tile_row(content, pad, y, cw, items, S(78), hover, hits, S(6)) + S(20)
+            heading("COLOUR")
+            y -= S(22)
+            y = self._swatches(content, pad, y, cw, list(WRAP_COLORS), lambda n: WRAP_COLORS[n],
+                               D["wrap_color"], "wrap_color", hover, hits, wrap_on,
+                               caption="") + S(24)
+
+        else:   # Bow
+            heading("RIBBON & BOW")
+            cols = self.icon_colors(first, "Pink", inten, wc, bc, fcol)
+            items = [(("bow_style", n), PIX_ICONS["bow:" + n], cols, n, D["bow_style"] == n,
+                      True, None) for n in BOW_STYLES]
+            y = self._tile_row(content, pad, y, cw, items, S(92), hover, hits) + S(20)
+            heading("COLOUR")
+            y -= S(22)
+            y = self._swatches(content, pad, y, cw, list(BOW_COLORS), lambda n: BOW_COLORS[n],
+                               D["bow_color"], "bow_color", hover, hits,
+                               D["bow_style"] != "None", caption="") + S(24)
+
+        # footer buttons
+        bw = (cw - S(10)) // 2
+        for i, (act, text, primary) in enumerate(((("surprise",), "Surprise me", True),
+                                                  (("reset",), "Reset", False))):
+            r = pg.Rect(pad + i * (bw + S(10)), y, bw, S(40))
+            if primary:
+                self.pill(content, r, (250, 172, 194, 255) if hover == act else UI_ACCENT + (255,),
+                          S(9))
+            else:
+                self.pill(content, r, UI_BTN_HOVER if hover == act else UI_BTN, S(9))
+                self.outline(content, r, (255, 255, 255, 40), S(9))
+            t = self.font(14, True).render(text, True, (40, 16, 26) if primary else UI_TEXT)
+            content.blit(t, t.get_rect(center=r.center))
+            hits.append((act, r))
+        y += S(40) + pad
+        content_h = y
+
+        vh = min(view_h, content_h)
+        scroll = max(0, min(scroll, content_h - vh))
+        surf = pg.Surface((W, vh), pg.SRCALPHA)
+        self.pill(surf, (0, 0, W, vh), UI_PANEL, S(18))
+        surf.blit(content, (0, -scroll))
+        self.outline(surf, (0, 0, W, vh), UI_LINE, S(18))
+        if content_h > vh:
+            bar_h = max(S(30), int(vh * vh / content_h))
+            by = int((vh - bar_h) * scroll / (content_h - vh))
+            pg.draw.rect(surf, (255, 255, 255, 70), (W - S(7), by + S(6), S(3), bar_h - S(12)))
+        hits = [(a, r.move(0, -scroll)) for a, r in hits
+                if r.bottom - scroll > 0 and r.top - scroll < vh]
+        return surf, hits, content_h, scroll
+
     def build_loading(self, msg, frac):
         pg = self.pg
         S = self.S
         W, H = S(420), S(120)
         surf = pg.Surface((W, H), pg.SRCALPHA)
-        t = self.font(22, True).render("Voxel Bouquet", True, UI_TEXT)
-        surf.blit(t, t.get_rect(center=(W // 2, S(26))))
+        t = self.pixel_text("VOXEL BOUQUET", max(2, S(4)), UI_TEXT)
+        surf.blit(t, t.get_rect(center=(W // 2, S(24))))
+        rose = self.pix(PIX_ICONS["Roses"], self.icon_colors("Roses", "Mixed pinks", 0.5),
+                        max(2, S(2)))
+        surf.blit(rose, rose.get_rect(midright=(W // 2 - t.get_width() // 2 - S(10), S(24))))
         t = self.font(14).render(msg, True, UI_DIM)
         surf.blit(t, t.get_rect(center=(W // 2, S(62))))
         self.pill(surf, (S(60), S(88), W - S(120), S(6)), (255, 255, 255, 30))
@@ -1639,8 +2357,10 @@ def main():
             loading(msg, fr)
         except StopIteration:
             pass
+    import threading
+    design = copy_design(DEFAULT_DESIGN)
     loading("Opening the box…", 0.05)
-    scene = build_scene(log=log)
+    scene = build_scene(design, log=log)
     loading("Wrapping it up…", 0.9)
     rend = Renderer(ctx, scene)
 
@@ -1653,6 +2373,59 @@ def main():
         tag.update(info)
     set_text(args.text)
     committed_text = tag["text"]
+
+    # ---------------------------------------------------------- design + rebuilds
+    view = {k: (np.array(scene[k], float) if k == "center" else float(scene[k]))
+            for k in ("center", "cam_dist", "width", "height", "radius")}
+    built_design = copy_design(design)
+    builder = {"job": None, "design": None, "pool": None}
+    design_changed_t = None
+    try:                                     # separate process: no stutter while building
+        import multiprocessing as mp
+        from concurrent.futures import ProcessPoolExecutor
+        builder["pool"] = ProcessPoolExecutor(max_workers=1,
+                                              mp_context=mp.get_context("spawn"))
+        builder["pool"].submit(int, 0)       # warm the helper up in the background
+    except Exception:
+        builder["pool"] = None
+
+    class _ThreadJob:                        # fallback when processes are unavailable
+        def __init__(self, d):
+            self._r, self._e = None, None
+            self._t = threading.Thread(target=self._run, args=(d,), daemon=True)
+            self._t.start()
+
+        def _run(self, d):
+            try:
+                self._r = _build_job(d)
+            except Exception as ex:
+                self._e = ex
+
+        def done(self):
+            return not self._t.is_alive()
+
+        def result(self):
+            if self._e:
+                raise self._e
+            return self._r
+
+    def start_build(d):
+        builder["design"] = d
+        job = None
+        if builder["pool"] is not None:
+            try:
+                job = builder["pool"].submit(_build_job, d)
+            except Exception:
+                builder["pool"] = None
+        builder["job"] = job or _ThreadJob(d)
+
+    panel_open = False
+    panel_t = 0.0
+    panel_tab = "Flowers"
+    panel_scroll = 0
+    panel_hits, panel_pos, panel_h = [], (0, 0), 0
+    panel_key = None
+    slider_drag = False
 
     # ---------------------------------------------------------- app state
     st = {"paused": False, "speed": args.speed, "tag_on": not args.no_tag,
@@ -1711,7 +2484,8 @@ def main():
         show_toast("Tag added" if on else "Tag removed")
 
     def open_editor():
-        nonlocal editing, edit_buf, restore_closeup, closeup
+        nonlocal editing, edit_buf, restore_closeup, closeup, panel_open
+        panel_open = False
         editing = True
         edit_buf = "" if tag["text"] == clean_name(TAG_DEFAULT_TEXT) else tag["text"]
         restore_closeup = closeup
@@ -1732,6 +2506,74 @@ def main():
             show_toast("Message updated")
         elif tag["text"] != committed_text:
             set_text(committed_text)
+
+    def toggle_panel():
+        nonlocal panel_open, closeup
+        panel_open = not panel_open
+        if panel_open:
+            closeup = False
+
+    def panel_action(act, mx=None):
+        nonlocal design, design_changed_t, panel_open, slider_drag, panel_tab, panel_scroll
+        d = copy_design(design)
+        kind = act[0]
+        if kind == "close":
+            panel_open = False
+            return
+        if kind == "tab":
+            panel_tab, panel_scroll = act[1], 0
+            return
+        if kind.startswith("color:"):
+            kind = "color"
+            act = ("color", act[0][6:], act[1])
+        if kind == "kind":
+            if act[1] in d["kinds"]:
+                if len(d["kinds"]) == 1:
+                    show_toast("Keep at least one kind of flower")
+                    return
+                d["kinds"].remove(act[1])
+            else:
+                d["kinds"].append(act[1])
+        elif kind == "babys":
+            d["babys_breath"] = not d["babys_breath"]
+        elif kind == "color":
+            d["colors"][act[1]] = act[2]
+        elif kind == "intensity":
+            slider_drag = True
+            return
+        elif kind == "size":
+            d["size"] = act[1]
+        elif kind == "wrap_style":
+            d["wrap_style"] = act[1]
+        elif kind == "wrap_tex":
+            d["wrap_texture"] = act[1]
+        elif kind == "wrap_color":
+            d["wrap_color"] = act[1]
+        elif kind == "bow_style":
+            d["bow_style"] = act[1]
+        elif kind == "bow_color":
+            d["bow_color"] = act[1]
+        elif kind == "surprise":
+            d = random_design()
+            show_toast("Surprise!")
+        elif kind == "reset":
+            d = copy_design(DEFAULT_DESIGN)
+            show_toast("Back to the original bouquet")
+        if d != design:
+            design = d
+            design_changed_t = time.perf_counter()
+
+    def set_intensity_from_mouse(mx):
+        nonlocal design, design_changed_t
+        for act, r in panel_hits:
+            if act == ("intensity",):
+                x0 = panel_pos[0] + r.x + ui.S(10)
+                w = r.w - ui.S(20)
+                v = round(float(np.clip((mx - x0) / max(w, 1), 0, 1)), 2)
+                if v != design["intensity"]:
+                    design = copy_design(design)
+                    design["intensity"] = v
+                    design_changed_t = time.perf_counter()
 
     def action(ident):
         nonlocal direction, closeup, help_open, zoom, pitch, yaw
@@ -1757,6 +2599,8 @@ def main():
             toggle_fullscreen()
         elif ident == "help":
             help_open = not help_open
+        elif ident == "design":
+            toggle_panel()
 
     clock = pygame.time.Clock()
     t_prev = time.perf_counter()
@@ -1808,6 +2652,8 @@ def main():
                 k = e.key
                 if help_open and k in (pygame.K_ESCAPE, pygame.K_h, pygame.K_SLASH):
                     help_open = False
+                elif panel_open and k == pygame.K_ESCAPE:
+                    panel_open = False
                 elif k == pygame.K_ESCAPE:
                     if full["on"]:
                         toggle_fullscreen()
@@ -1817,6 +2663,8 @@ def main():
                     running = False
                 elif k == pygame.K_TAB:
                     action("tag")
+                elif k == pygame.K_d:
+                    action("design")
                 elif k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_e):
                     swallow = (e.unicode or "").lower() if k == pygame.K_e else ""
                     action("write")
@@ -1849,6 +2697,19 @@ def main():
                     yaw = math.radians(START_YAW_DEG)
 
             # ---------------- mouse
+            elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1 and panel_t > 0.5 and \
+                    pygame.Rect(panel_pos, (ui.panel_width(), panel_h)).collidepoint(e.pos):
+                mx, my = e.pos[0] - panel_pos[0], e.pos[1] - panel_pos[1]
+                for act, r in panel_hits:
+                    if r.collidepoint(mx, my):
+                        panel_action(act)
+                        if act == ("intensity",):
+                            set_intensity_from_mouse(e.pos[0])
+                        break
+            elif e.type == pygame.MOUSEWHEEL and panel_t > 0.5 and \
+                    pygame.Rect(panel_pos, (ui.panel_width(), panel_h)).collidepoint(
+                        pygame.mouse.get_pos()):
+                panel_scroll = max(0, panel_scroll - e.y * ui.S(40))
             elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
                 hit = None
                 if bar_alpha > 0.3 and not help_open:
@@ -1867,8 +2728,11 @@ def main():
                     dragging, drag_moved, last = True, False, e.pos
             elif e.type == pygame.MOUSEBUTTONUP and e.button == 1:
                 dragging = False
+                slider_drag = False
             elif e.type == pygame.MOUSEMOTION:
-                if dragging:
+                if slider_drag:
+                    set_intensity_from_mouse(e.pos[0])
+                elif dragging:
                     dx, dy = e.pos[0] - last[0], e.pos[1] - last[1]
                     last = e.pos
                     yaw += dx * 0.008
@@ -1891,6 +2755,32 @@ def main():
         if editing and edit_dirty_t is not None and now - edit_dirty_t > 0.08:
             edit_dirty_t = None
             set_text(edit_buf if clean_name(edit_buf) else committed_text)
+
+        # ---------------- background rebuilds of the bouquet design
+        job = builder["job"]
+        if job is not None and job.done():
+            builder["job"] = None
+            try:
+                new_scene = job.result()
+                built_design = builder["design"]
+                scene = new_scene
+                rend.scene = scene
+                rend.set_part("bouquet", scene["parts"]["bouquet"])
+                set_text(tag["text"])                  # re-hang the tag on the new bow
+            except Exception:
+                if builder["pool"] is not None and not isinstance(job, _ThreadJob):
+                    builder["pool"] = None                 # helper process unavailable:
+                    start_build(builder["design"])         # build in a thread instead
+                else:
+                    show_toast("Could not build that design")
+                    built_design = copy_design(design)
+        if builder["job"] is None and design != built_design and \
+                (design_changed_t is None or now - design_changed_t > 0.12) and not slider_drag:
+            start_build(copy_design(design))
+        a_v = min(1.0, dt * 4.0)
+        for k_ in ("cam_dist", "width", "height", "radius"):
+            view[k_] += (float(scene[k_]) - view[k_]) * a_v
+        view["center"] = view["center"] + (np.array(scene["center"]) - view["center"]) * a_v
 
         # ---------------- tag animation (unfurl / shrink + pendulum swing)
         ta = now - tag_anim["t0"]
@@ -1940,12 +2830,16 @@ def main():
         focus = focus + (goal_focus - focus) * a
         dist_mul = dist_mul + (goal_dist - dist_mul) * a
 
+        panel_t += ((1.0 if panel_open else 0.0) - panel_t) * min(1.0, dt * 9.0)
+        if abs(panel_t - round(panel_t)) < 0.002:
+            panel_t = float(round(panel_t))
+        pw_px = (ui.panel_width() + ui.S(24)) * panel_t
         rend.render(ctx.screen, (W, H), yaw, pitch, zoom, focus, dist_mul, part_models,
-                    shadows=shadows)
+                    shadows=shadows, view=view, shift_x=-pw_px / W)
 
         # ---------------- interface
         idle = now - last_input
-        want_bar = 1.0 if (idle < UI_HIDE_AFTER or help_open or editing) else 0.0
+        want_bar = 1.0 if (idle < UI_HIDE_AFTER or help_open or editing or panel_open) else 0.0
         bar_alpha += (want_bar - bar_alpha) * min(1.0, dt * (6.0 if want_bar else 2.5))
         if editing:
             bar_alpha = min(bar_alpha, 0.0)
@@ -1961,7 +2855,8 @@ def main():
             bar_key = key
             surf, bar_hits = ui.build_bar(st, hover)
             ov.upload("bar", surf, to_bytes)
-            bar_pos = ((W - surf.get_width()) // 2, H - surf.get_height() - ui.S(20))
+        bw_ = ov.layers["bar"].size
+        bar_pos = (max(ui.S(12), int((W - pw_px - bw_[0]) // 2)), H - bw_[1] - ui.S(20))
         ov.draw("bar", bar_pos, (W, H), bar_alpha)
         # tooltip
         tip = next((t for i, r, t in bar_hits if i == hover and t), None)
@@ -1980,8 +2875,28 @@ def main():
                 ov.upload("toast", ui.build_toast(toast["text"]), to_bytes)
             al = min(1.0, tt / 0.2) * (1.0 - max(0.0, tt - toast["dur"]) / 0.45)
             tw = ov.layers["toast"].size[0]
-            ov.draw("toast", ((W - tw) // 2, ui.S(26) + int((1 - min(1, tt / 0.2)) * -12)),
+            ov.draw("toast", (int((W - pw_px - tw) // 2), ui.S(26) + int((1 - min(1, tt / 0.2)) * -12)),
                     (W, H), al)
+        # design panel
+        if panel_t > 0.01:
+            mxp, myp = mx - panel_pos[0], my - panel_pos[1]
+            phover = None
+            for act, r in panel_hits:
+                if r.collidepoint(mxp, myp):
+                    phover = act
+            building = builder["job"] is not None or design != built_design
+            view_h = H - 2 * ui.S(16)
+            pkey = (repr(design), building, phover, panel_scroll, view_h, ui.scale, panel_tab)
+            if pkey != panel_key:
+                panel_key = pkey
+                surf, panel_hits, content_h, panel_scroll = ui.build_panel(
+                    design, building, phover, panel_scroll, view_h, panel_tab)
+                panel_h = surf.get_height()
+                ov.upload("panel", surf, to_bytes)
+            pw = ui.panel_width()
+            panel_pos = (int(W - ui.S(16) - pw * panel_t - ui.S(16) * (1 - panel_t)), ui.S(16))
+            ov.draw("panel", panel_pos, (W, H), min(1.0, panel_t * 1.4))
+
         # help
         if help_open:
             if help_key != ui.scale:
@@ -2002,7 +2917,7 @@ def main():
             ov.draw("dialog", dlg_pos, (W, H))
 
         # hide the mouse pointer when the interface has faded (nice for recording)
-        want_cursor = bar_alpha > 0.05 or dragging or help_open or editing
+        want_cursor = bar_alpha > 0.05 or dragging or help_open or editing or panel_open
         if want_cursor != cursor_visible:
             cursor_visible = want_cursor
             pygame.mouse.set_visible(want_cursor)
@@ -2010,6 +2925,11 @@ def main():
         pygame.display.flip()
         clock.tick(TARGET_FPS)
 
+    if builder["pool"] is not None:
+        try:
+            builder["pool"].shutdown(wait=False, cancel_futures=True)
+        except Exception:
+            pass
     pygame.quit()
 
 
