@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Voxel Bouquet</title>
+  <meta name="description" content="Design your own 3D flower bouquet built from bricks: choose the flowers, colours, wrapping and bow, and add a tiny gift tag with your message.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:title" content="Voxel Bouquet">
+  <meta property="og:description" content="Design your own 3D brick-built flower bouquet with a message tag.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="gl" aria-label="3D bouquet"></canvas>
+
+  <div id="loading">
+    <div class="title" id="loadTitle"></div>
+    <div class="msg" id="loadMsg">Arranging the flowers…</div>
+    <div class="track"><i id="loadBar"></i></div>
+  </div>
+
+  <div id="toast" class="px"></div>
+  <div id="tooltip" class="px xs"></div>
+  <nav id="bar" class="px" aria-label="Controls"></nav>
+
+  <aside id="panel" class="px" aria-label="Design">
+    <div class="scroll" id="panelScroll"></div>
+    <div class="pfoot">
+      <button class="btn primary px sm" id="surprise">Surprise me</button>
+      <button class="btn px sm" id="reset">Reset</button>
+    </div>
+  </aside>
+
+  <div id="dialog" class="px" role="dialog" aria-label="Write your message">
+    <div class="top"><span id="dlgTitle"></span><span class="count" id="dlgCount">0 / 40</span></div>
+    <input id="dlgInput" class="px" maxlength="40" placeholder="Type here…" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div class="hint">Letters, numbers, spaces and &nbsp;- . , ! ? ' &amp; + &nbsp;&nbsp;·&nbsp;&nbsp; * makes a heart</div>
+    <div class="acts">
+      <button class="btn px sm" id="dlgCancel">Cancel</button>
+      <button class="btn primary px sm" id="dlgApply">Apply</button>
+    </div>
+  </div>
+
+  <div id="help" class="px" role="dialog" aria-label="Controls">
+    <div class="top"><span id="helpTitle"></span><button class="closeb px sm" id="helpClose" aria-label="Close"></button></div>
+    <div class="cols" id="helpCols"></div>
+    <div class="foot">
+      Made with Voxel Bouquet · <a href="https://github.com/ghxfo/voxel-bouquet" target="_blank" rel="noopener">source &amp; desktop version on GitHub</a><br>
+      An independent fan project, not affiliated with the LEGO Group.
+    </div>
+  </div>
+
+  <div id="nogl"><div>
+    <b>Your browser can't show the 3D bouquet.</b><br>
+    Voxel Bouquet needs WebGL 2 - please try an up-to-date Chrome, Edge, Firefox or Safari.
+  </div></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

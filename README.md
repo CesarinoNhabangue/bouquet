@@ -2,6 +2,10 @@
 
 **Design your own 3D flower bouquet, built entirely from bricks: choose the flowers, colours, size, wrapping and bow, then add a tiny gift tag with your message.**
 
+### ▶ [Open it in your browser](https://ghxfo.github.io/voxel-bouquet/): nothing to install
+
+Works on computers, phones and tablets. Drag to turn the bouquet, tap **Design** to make your own, and **Write** to put your message on the tag. Prefer the desktop app? See [Quick start](#quick-start) below.
+
 <p align="center">
   <img src="assets/hero.png" width="44%" alt="Voxel Bouquet, three-quarter view">
   &nbsp;
