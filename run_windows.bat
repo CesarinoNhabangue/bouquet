@@ -15,7 +15,7 @@ if not defined PY (
 )
 echo.
 echo  Getting things ready (the first time can take a minute)...
-%PY% -m pip install --disable-pip-version-check -q -r requirements.txt
+%PY% -m pip install --prefer-binary --disable-pip-version-check -q -r requirements.txt
 if errorlevel 1 (
   echo.
   echo  Could not install the required packages. Check your internet connection.

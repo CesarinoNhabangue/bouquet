@@ -9,7 +9,7 @@ a full 360 degrees. Add a tiny gift tag and write your own message on it.
 
 Install (once)
 --------------
-    pip install pygame-ce moderngl numpy
+    pip install --prefer-binary pygame-ce moderngl numpy
 
 Run
 ---
