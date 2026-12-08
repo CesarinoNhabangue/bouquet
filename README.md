@@ -1,10 +1,10 @@
 # Voxel Bouquet
 
-**Design your own 3D flower bouquet, built entirely from bricks: choose the flowers, colours, size, wrapping and bow, then add a tiny gift tag with your message.**
+**Design your own 3D flower bouquet, built entirely from bricks: choose the flowers, colours, size, wrapping and bow, with a tiny gift tag that says “I Love You”.**
 
 ### ▶ [Open it in your browser](https://ghxfo.github.io/voxel-bouquet/): nothing to install
 
-Works on computers, phones and tablets. Drag to turn the bouquet, tap **Design** to make your own, and **Write** to put your message on the tag. Prefer the desktop app? See [Quick start](#quick-start) below.
+Works on computers, phones and tablets. Drag to turn the bouquet, tap **Design** to make your own, and use **Tag** to show or hide its “I Love You” message. Prefer the desktop app? See [Quick start](#quick-start) below.
 
 <p align="center">
   <img src="assets/hero.png" width="44%" alt="Voxel Bouquet, three-quarter view">
@@ -30,7 +30,7 @@ Every rose petal, leaf, stem, fold of paper and ribbon loop is made of square, s
 - **Design your bouquet**: open the **Design** panel to choose the flowers, their colours, the size, the wrapping and the bow. The flowers are arranged for you automatically, so every combination looks balanced.
 - **Fully 3D, real-time**: a genuine 360° rotation, not a flat image. Drag to turn it, scroll to zoom.
 - **Brick-built flowers**: roses with stepped, layered petals, blossoms, tulips, daisies and lavender, plus buds, baby's breath and stepped leaves.
-- **Your message on a tag**: press **Enter**, type a sentence, and it appears in raised pixel lettering on a tiny tag tied to the bow. The tag updates live as you type, and long messages wrap onto up to three lines.
+- **A little love note**: “I Love You” appears in raised pixel lettering on a tiny tag tied to the bow.
 - **Animated tag toggle**: press **Tab** and the tag unfurls from the knot with a gentle swing. Press it again and the tag shrinks away.
 - **Pixel-art interface**: the whole interface uses the same block language as the bouquet, with pixel-icon tiles, brick colour swatches with studs, pixel headings and stepped corners.
 - **Clean, unobtrusive controls**: a small clickable bar fades out when you're not using the mouse. The full control list is one click away.
@@ -102,7 +102,6 @@ python voxel_bouquet.py
 Options:
 
 ```bash
-python voxel_bouquet.py --text "HAPPY BIRTHDAY *"   # start with your message
 python voxel_bouquet.py --no-tag                     # start without the tag
 python voxel_bouquet.py --speed 30                   # rotation speed (degrees per second)
 python voxel_bouquet.py --size 1600x1000             # window size
@@ -117,7 +116,6 @@ python voxel_bouquet.py --maximized                  # or --fullscreen
 | Action | Mouse / bar | Key |
 |---|---|---|
 | Design the bouquet | **Design** | `D` |
-| Write your message | **Write** | `Enter` |
 | Show / hide the tag | **Tag** switch | `Tab` |
 | Close-up of the tag | **Close-up** | `C` |
 | Turn the bouquet | drag | |
@@ -133,8 +131,6 @@ python voxel_bouquet.py --maximized                  # or --fullscreen
 | All controls | **?** | `H` |
 | Quit | close the window | `Q` |
 
-**Messages** can use letters, numbers, spaces and `- . , ! ? ' & +`. Type `*` to draw a heart ❤. Messages can be up to 40 characters long.
-
 ---
 
 ## Customising
@@ -146,7 +142,7 @@ All the settings live in the **PARAMETERS** section at the top of [`voxel_bouque
 | `DEFAULT_DESIGN` | The bouquet the app opens with (and what **Reset** returns to) |
 | `PRESETS` | The ready-made bouquets. Add your own with `_preset(...)` |
 | `FLOWER_COLORS`, `WRAP_COLORS`, `BOW_COLORS` | The colours offered in the Design panel |
-| `TAG_DEFAULT_TEXT` | The message shown when the app opens |
+| `TAG_DEFAULT_TEXT` | The fixed message shown on the tag |
 | `ROTATION_SPEED_DEG` | Default rotation speed |
 | `START_WITH_TAG` | Whether the tag is shown at start |
 | `STATIC_PALETTE` | Greens, flower centres and the tag colours |

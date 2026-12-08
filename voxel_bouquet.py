@@ -5,7 +5,7 @@ VOXEL BOUQUET  -  a 3D brick-built flower bouquet
 
 A real-time 3D LEGO-style flower bouquet built entirely from square blocks,
 rendered with glossy plastic, studs, brick seams and soft shadows, rotating
-a full 360 degrees. Add a tiny gift tag and write your own message on it.
+a full 360 degrees. A tiny gift tag reads "I Love You".
 
 Install (once)
 --------------
@@ -15,7 +15,7 @@ Run
 ---
     python voxel_bouquet.py
 
-    Options:  --text "HAPPY BIRTHDAY"   --no-tag   --speed 30
+    Options:  --no-tag   --speed 30
               --size 1600x1000   --maximized   --fullscreen
 
 Design your bouquet (click "Design" or press D)
@@ -35,7 +35,6 @@ Controls (also shown in the app: click  ?  or press H)
     Mouse     drag = turn the bouquet, scroll = zoom, double-click = reset
     D         open / close the Design panel
     Tab       show / hide the tag (animated)
-    Enter     write your message on the tag (Enter = apply, Esc = cancel)
     C         close-up of the tag
     Space     pause / play          Left / Right   slower / faster
     R         reverse direction     S              shadows on / off
@@ -71,8 +70,8 @@ MIN_WINDOW = (480, 360)
 SHADOW_MAP_SIZE = 2048
 STUD_SIDES = 8                  # octagonal "pixel" studs (keep low for voxel look)
 
-# The tag starts with this text; press ENTER in the window to write your own.
-TAG_DEFAULT_TEXT = "ENTER A SENTENCE"
+# Fixed message displayed on the tag.
+TAG_DEFAULT_TEXT = "I LOVE YOU"
 TAG_PIXEL = 0.30                # size of one tag pixel (bouquet voxel = 1.0)
 TAG_MAX_WIDTH = 15.0            # long lines shrink their pixels to keep the tag tiny
 TAG_MAX_CHARS = 40              # longest message
@@ -1869,7 +1868,6 @@ class UI:
             ("sep", None, None, None),
             ("design", "palette", "Design", "Choose flowers, colours, wrapping   ·   D"),
             ("tag", "toggle", "Tag", "Show / hide the tag   ·   Tab"),
-            ("write", "pencil", "Write", "Write your message   ·   Enter"),
             ("closeup", "zoom", "Close-up", "Look at the tag   ·   C"),
             ("sep", None, None, None),
             ("full", "full", None, "Fullscreen   ·   F"),
@@ -1969,8 +1967,7 @@ class UI:
         left = [("Mouse", None), ("Drag", "Turn the bouquet"), ("Scroll", "Zoom in / out"),
                 ("Double-click", "Reset the view"), ("", None), ("Bouquet", None),
                 ("D", "Design: flowers, wrapping"),
-                ("Tab", "Show / hide the tag"), ("Enter", "Write your message"),
-                ("C", "Close-up of the tag")]
+                ("Tab", "Show / hide the tag"), ("C", "Close-up of the tag")]
         right = [("Rotation", None), ("Space", "Pause / play"), ("← →", "Slower / faster"),
                  ("R", "Reverse direction"), ("", None), ("Window", None),
                  ("F", "Fullscreen"), ("M", "Maximise"), ("[  ]", "Smaller / bigger"),
@@ -1997,47 +1994,6 @@ class UI:
                     surf.blit(self.font(15).render(desc, True, UI_TEXT), (x0 + S(118), y + S(2)))
                 y += rowh
         return surf
-
-    def build_dialog(self, buf, caret, hover):
-        pg = self.pg
-        S = self.S
-        W, H = S(600), S(206)
-        surf = pg.Surface((W, H), pg.SRCALPHA)
-        self.pill(surf, (0, 0, W, H), UI_PANEL, S(18))
-        self.outline(surf, (0, 0, W, H), (240, 150, 176, 110), S(18))
-        surf.blit(self.pixel_text("WRITE YOUR MESSAGE", max(2, S(3)), UI_TEXT), (S(28), S(24)))
-        cnt = self.font(13).render(f"{len(buf)} / {TAG_MAX_CHARS}", True, UI_DIM)
-        surf.blit(cnt, (W - S(28) - cnt.get_width(), S(28)))
-        box = pg.Rect(S(28), S(62), W - S(56), S(52))
-        self.pill(surf, box, (255, 255, 255, 22), S(10))
-        self.outline(surf, box, (240, 150, 176, 160), S(10), 2)
-        f = self.font(24, True)
-        shown = buf
-        while f.size(shown + "|")[0] > box.w - S(28) and shown:
-            shown = shown[1:]
-        t = f.render(shown, True, UI_TEXT) if shown else \
-            self.font(20).render("Type here…", True, (150, 128, 138))
-        surf.blit(t, (box.x + S(14), box.centery - t.get_height() // 2))
-        if caret:
-            cx = box.x + S(14) + (f.size(shown)[0] if shown else 0) + S(2)
-            pg.draw.rect(surf, UI_ACCENT, (cx, box.centery - S(13), S(2), S(26)))
-        hint = self.font(13).render("Letters, numbers, spaces and  - . , ! ? ' & +      * makes a heart",
-                                    True, UI_DIM)
-        surf.blit(hint, (S(30), S(124)))
-        hits = []
-        bx = W - S(28)
-        for ident, label, primary in (("apply", "Apply  (Enter)", True), ("cancel", "Cancel  (Esc)", False)):
-            tw = self.font(15, True).size(label)[0]
-            r = pg.Rect(bx - tw - S(36), H - S(54), tw + S(36), S(36))
-            fill = (UI_ACCENT + (255,)) if primary else (UI_BTN_HOVER if hover == ident else UI_BTN)
-            if primary and hover == ident:
-                fill = (250, 172, 194, 255)
-            self.pill(surf, r, fill, S(10))
-            t = self.font(15, True).render(label, True, (40, 16, 26) if primary else UI_TEXT)
-            surf.blit(t, t.get_rect(center=r.center))
-            hits.append((ident, r))
-            bx = r.x - S(10)
-        return surf, hits
 
     # ------------------------------------------------------------- design panel
     PANEL_W = 364
@@ -2402,7 +2358,6 @@ def window_icon(pygame):
 # =============================================================================
 def parse_args():
     ap = argparse.ArgumentParser(description="Voxel Bouquet - a 3D brick-built flower bouquet")
-    ap.add_argument("--text", default=TAG_DEFAULT_TEXT, help="message on the tag")
     ap.add_argument("--no-tag", action="store_true", help="start without the tag")
     ap.add_argument("--speed", type=float, default=ROTATION_SPEED_DEG,
                     help="rotation speed in degrees per second")
@@ -2548,8 +2503,7 @@ def main():
         info = make_tag(scene, text)
         rend.set_part("tag", info["data"])
         tag.update(info)
-    set_text(args.text)
-    committed_text = tag["text"]
+    set_text(TAG_DEFAULT_TEXT)
 
     # ---------------------------------------------------------- design + rebuilds
     view = {k: (np.array(scene[k], float) if k == "center" else float(scene[k]))
@@ -2623,18 +2577,12 @@ def main():
     tag_anim = {"mode": "idle" if not args.no_tag else "hidden", "t0": now0}
     swing = {"t0": now0, "amp": 0.0}
     help_open = False
-    editing = False
-    edit_buf = ""
-    edit_dirty_t = None
-    restore_closeup = False
-    swallow = ""
     last_input = now0
     bar_alpha = 1.0
-    toast = {"text": "Press Enter to write your own message", "t0": now0, "dur": 5.0}
+    toast = {"text": "", "t0": now0, "dur": 5.0}
     toast_built = None
     bar_key = None
     bar_hits, bar_pos = [], (0, 0)
-    dlg_hits, dlg_pos = [], (0, 0)
     tip_key = None
     help_key = None
     hover = None
@@ -2659,30 +2607,6 @@ def main():
         else:
             closeup = False
         show_toast("Tag added" if on else "Tag removed")
-
-    def open_editor():
-        nonlocal editing, edit_buf, restore_closeup, closeup, panel_open
-        panel_open = False
-        editing = True
-        edit_buf = "" if tag["text"] == clean_name(TAG_DEFAULT_TEXT) else tag["text"]
-        restore_closeup = closeup
-        closeup = True
-        set_tag(True)
-        pygame.key.start_text_input()
-
-    def close_editor(apply):
-        nonlocal editing, committed_text, closeup, edit_dirty_t
-        editing = False
-        edit_dirty_t = None
-        pygame.key.stop_text_input()
-        closeup = restore_closeup
-        if apply and clean_name(edit_buf):
-            set_text(edit_buf)
-            committed_text = tag["text"]
-            swing.update(t0=time.perf_counter(), amp=math.radians(9))
-            show_toast("Message updated")
-        elif tag["text"] != committed_text:
-            set_text(committed_text)
 
     def toggle_panel():
         nonlocal panel_open, closeup
@@ -2769,8 +2693,6 @@ def main():
             show_toast("Direction reversed")
         elif ident == "tag":
             set_tag(not st["tag_on"])
-        elif ident == "write":
-            open_editor()
         elif ident == "closeup":
             if not st["tag_on"]:
                 set_tag(True)
@@ -2798,35 +2720,6 @@ def main():
             if e.type == pygame.QUIT:
                 running = False
 
-            # ---------------- message dialog
-            elif editing and e.type == pygame.TEXTINPUT:
-                txt = e.text
-                if swallow and txt.lower() == swallow:
-                    txt = ""
-                swallow = ""
-                for ch in txt.upper():
-                    if len(edit_buf) >= TAG_MAX_CHARS:
-                        break
-                    if ch == " ":
-                        if edit_buf and not edit_buf.endswith(" "):
-                            edit_buf += " "
-                    elif ch in PIXEL_FONT:
-                        edit_buf += ch
-                edit_dirty_t = now
-            elif editing and e.type == pygame.KEYDOWN:
-                if e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                    close_editor(True)
-                elif e.key == pygame.K_ESCAPE:
-                    close_editor(False)
-                elif e.key == pygame.K_BACKSPACE:
-                    edit_buf = edit_buf[:-1]
-                    edit_dirty_t = now
-            elif editing and e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
-                mx, my = e.pos[0] - dlg_pos[0], e.pos[1] - dlg_pos[1]
-                for ident, r in dlg_hits:
-                    if r.collidepoint(mx, my):
-                        close_editor(ident == "apply")
-
             # ---------------- keys
             elif e.type == pygame.KEYDOWN:
                 k = e.key
@@ -2845,9 +2738,6 @@ def main():
                     action("tag")
                 elif k == pygame.K_d:
                     action("design")
-                elif k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_e):
-                    swallow = (e.unicode or "").lower() if k == pygame.K_e else ""
-                    action("write")
                 elif k == pygame.K_SPACE:
                     action("pause")
                 elif k in (pygame.K_RIGHT, pygame.K_UP, pygame.K_PLUS, pygame.K_EQUALS,
@@ -2918,7 +2808,7 @@ def main():
                     yaw += dx * 0.008
                     pitch = float(np.clip(pitch + dy * 0.25, -30, 60))
                     drag_moved = True
-            elif e.type == pygame.MOUSEWHEEL and not editing:
+            elif e.type == pygame.MOUSEWHEEL:
                 zoom = float(np.clip(zoom * (1.1 ** e.y), 0.5, 6.0))
 
         # ---------------- window size (any resize method)
@@ -2930,11 +2820,6 @@ def main():
         if W < 2 or H < 2:
             clock.tick(15)
             continue
-
-        # ---------------- live tag preview while typing
-        if editing and edit_dirty_t is not None and now - edit_dirty_t > 0.08:
-            edit_dirty_t = None
-            set_text(edit_buf if clean_name(edit_buf) else committed_text)
 
         # ---------------- background rebuilds of the bouquet design
         job = builder["job"]
@@ -2999,8 +2884,6 @@ def main():
             tw, th = tag["size"]
             goal_focus = rot_y(yaw) @ tag["center"]
             goal_dist = float(np.clip(0.13 * max(tw / 12.0, th / 4.0), 0.12, 0.42))
-            if editing:                       # leave room for the dialog above
-                goal_focus = goal_focus + np.array([0, th * 0.9 + 2.2, 0]) * 0.55
         else:
             if not st["paused"] and not dragging:
                 yaw += math.radians(st["speed"]) * direction * dt
@@ -3019,13 +2902,11 @@ def main():
 
         # ---------------- interface
         idle = now - last_input
-        want_bar = 1.0 if (idle < UI_HIDE_AFTER or help_open or editing or panel_open) else 0.0
+        want_bar = 1.0 if (idle < UI_HIDE_AFTER or help_open or panel_open) else 0.0
         bar_alpha += (want_bar - bar_alpha) * min(1.0, dt * (6.0 if want_bar else 2.5))
-        if editing:
-            bar_alpha = min(bar_alpha, 0.0)
         mx, my = pygame.mouse.get_pos()
         hover = None
-        if bar_alpha > 0.3 and not help_open and not editing:
+        if bar_alpha > 0.3 and not help_open:
             for ident, r, tip in bar_hits:
                 if r.collidepoint(mx - bar_pos[0], my - bar_pos[1]):
                     hover = ident
@@ -3084,20 +2965,8 @@ def main():
                 ov.upload("help", ui.build_help(), to_bytes)
             hw, hh = ov.layers["help"].size
             ov.draw("help", ((W - hw) // 2, max(10, (H - hh) // 2 - ui.S(30))), (W, H))
-        # dialog
-        if editing:
-            caret = int(now * 2) % 2 == 0
-            dh = None
-            for ident, r in dlg_hits:
-                if r.collidepoint(mx - dlg_pos[0], my - dlg_pos[1]):
-                    dh = ident
-            surf, dlg_hits = ui.build_dialog(edit_buf, caret, dh)
-            ov.upload("dialog", surf, to_bytes)
-            dlg_pos = ((W - surf.get_width()) // 2, ui.S(30))
-            ov.draw("dialog", dlg_pos, (W, H))
-
         # hide the mouse pointer when the interface has faded (nice for recording)
-        want_cursor = bar_alpha > 0.05 or dragging or help_open or editing or panel_open
+        want_cursor = bar_alpha > 0.05 or dragging or help_open or panel_open
         if want_cursor != cursor_visible:
             cursor_visible = want_cursor
             pygame.mouse.set_visible(want_cursor)

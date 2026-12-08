@@ -4,7 +4,7 @@
 // ambient occlusion, brick seams and stud positions.
 
 // ---------------------------------------------------------------- parameters
-export const TAG_DEFAULT_TEXT = "ENTER A SENTENCE";
+export const TAG_DEFAULT_TEXT = "I LOVE YOU";
 export const TAG_PIXEL = 0.30;
 export const TAG_MAX_WIDTH = 15.0;
 export const TAG_MAX_CHARS = 40;

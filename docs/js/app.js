@@ -79,7 +79,6 @@ const st = {
   scene: null,
   view: null,
   tag: null,
-  committedText: G.TAG_DEFAULT_TEXT,
   tagOn: true,
   tagAnim: { mode: "idle", t0: 0 },
   swing: { t0: 0, amp: 0 },
@@ -90,14 +89,12 @@ const st = {
   pitch: 0,
   zoom: 1,
   closeup: false,
-  restoreCloseup: false,
   focus: [0, 0, 0],
   distMul: 1,
   shadows: true,
   panelOpen: false,
   panelT: 0,
   tab: "Presets",
-  editing: false,
   helpOpen: false,
   lastInput: performance.now(),
 };
@@ -114,7 +111,7 @@ function applyScene(sc, design) {
   st.built = G.copyDesign(design);
   R.setPart("bouquet", sc.mesh);
   if (!st.view) st.view = { center: [...sc.center], camDist: sc.camDist, width: sc.width, height: sc.height, radius: sc.radius };
-  setText(st.tag ? st.tag.text : st.committedText);
+  setText(st.tag ? st.tag.text : G.TAG_DEFAULT_TEXT);
 }
 
 async function maybeBuild() {
@@ -193,7 +190,6 @@ function makeBar() {
   bar.append(el("span", "sep hide-sm"));
   add("design", "palette", "Design", "Flowers, colours, wrapping · D", () => action("design"));
   add("tag", "switch", "Tag", "Show / hide the tag · Tab", () => action("tag"));
-  add("write", "pencil", "Write", "Write your message · Enter", () => action("write"));
   add("closeup", "zoom", "Close-up", "Look at the tag · C", () => action("closeup"));
   bar.append(el("span", "sep hide-sm"));
   if (document.fullscreenEnabled) add("full", "full", null, "Fullscreen · F", () => action("full"));
@@ -217,7 +213,6 @@ function action(id) {
     case "reverse": st.dir = -st.dir; toast("Direction reversed"); break;
     case "design": togglePanel(); break;
     case "tag": setTag(!st.tagOn); break;
-    case "write": openEditor(); break;
     case "closeup": if (!st.tagOn) setTag(true); st.closeup = !st.closeup; break;
     case "full":
       if (document.fullscreenElement) document.exitFullscreen?.();
@@ -422,56 +417,6 @@ function renderPanel() {
   pScroll.scrollTop = keepScroll;
 }
 
-// ------------------------------------------------------------------ message dialog
-const dlg = $("dialog"), input = $("dlgInput");
-$("dlgTitle").append(pixelText("WRITE YOUR MESSAGE", 3, UI.text));
-let previewTimer = 0;
-function sanitize(v) {
-  let out = "";
-  for (const ch of v.toUpperCase()) if (ch in G.PIXEL_FONT) out += ch;
-  return out.replace(/ {2,}/g, " ").replace(/^ /, "").slice(0, G.TAG_MAX_CHARS);
-}
-function openEditor() {
-  togglePanel(false);
-  st.editing = true;
-  st.restoreCloseup = st.closeup;
-  st.closeup = true;
-  setTag(true);
-  input.value = st.tag && st.tag.text !== G.cleanName(G.TAG_DEFAULT_TEXT) ? st.tag.text : "";
-  $("dlgCount").textContent = `${input.value.length} / ${G.TAG_MAX_CHARS}`;
-  dlg.classList.add("open");
-  input.focus();
-  setTimeout(() => input.focus(), 30);
-}
-function closeEditor(apply) {
-  st.editing = false;
-  dlg.classList.remove("open");
-  input.blur();
-  st.closeup = st.restoreCloseup;
-  clearTimeout(previewTimer);
-  if (apply && G.cleanName(input.value)) {
-    setText(input.value);
-    st.committedText = st.tag.text;
-    st.swing = { t0: performance.now(), amp: (9 * Math.PI) / 180 };
-    toast("Message updated");
-  } else if (st.tag && st.tag.text !== st.committedText) setText(st.committedText);
-}
-input.addEventListener("input", () => {
-  const pos = input.selectionStart;
-  const clean = sanitize(input.value);
-  if (clean !== input.value) { input.value = clean; input.setSelectionRange(Math.min(pos, clean.length), Math.min(pos, clean.length)); }
-  $("dlgCount").textContent = `${clean.length} / ${G.TAG_MAX_CHARS}`;
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(() => setText(G.cleanName(clean) ? clean : st.committedText), 90);
-});
-input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { e.preventDefault(); closeEditor(true); }
-  else if (e.key === "Escape") { e.preventDefault(); closeEditor(false); }
-  e.stopPropagation();
-});
-$("dlgApply").addEventListener("click", () => closeEditor(true));
-$("dlgCancel").addEventListener("click", () => closeEditor(false));
-
 // ------------------------------------------------------------------ help
 function setHelp(open) {
   st.helpOpen = open;
@@ -485,7 +430,7 @@ function setHelp(open) {
     [isTouch ? "TOUCH" : "MOUSE", isTouch
       ? [["Drag", "Turn the bouquet"], ["Pinch", "Zoom in / out"], ["Double-tap", "Reset the view"]]
       : [["Drag", "Turn the bouquet"], ["Scroll", "Zoom in / out"], ["Double-click", "Reset the view"]]],
-    ["BOUQUET", [["D", "Design: flowers, wrapping"], ["Tab", "Show / hide the tag"], ["Enter", "Write your message"], ["C", "Close-up of the tag"]]],
+    ["BOUQUET", [["D", "Design: flowers, wrapping"], ["Tab", "Show / hide the tag"], ["C", "Close-up of the tag"]]],
     ["ROTATION", [["Space", "Pause / play"], ["← →", "Slower / faster"], ["R", "Reverse direction"]]],
     ["VIEW", [["F", "Fullscreen"], ["S", "Shadows on / off"], ["0", "Reset view"], ["H", "This help"]]],
   ];
@@ -547,19 +492,18 @@ canvas.addEventListener("wheel", (e) => {
   st.zoom = clamp(st.zoom * Math.pow(1.1, -e.deltaY / 100), 0.5, 6);
   st.lastInput = performance.now();
 }, { passive: false });
-function wake() { st.lastInput = performance.now(); if (!st.editing && !(isMobile() && st.panelOpen)) bar.classList.remove("hidden"); }
+function wake() { st.lastInput = performance.now(); if (!(isMobile() && st.panelOpen)) bar.classList.remove("hidden"); }
 addEventListener("pointermove", wake);
 addEventListener("pointerdown", wake, true);
 addEventListener("keydown", (e) => {
   st.lastInput = performance.now();
-  if (st.editing) return;
   const k = e.key;
   if (st.helpOpen && (k === "Escape" || k === "h" || k === "H" || k === "?")) return setHelp(false);
   if (k === "Escape") { if (st.panelOpen) togglePanel(false); else if (st.closeup) st.closeup = false; return; }
   const map = {
     " ": "pause", ArrowRight: "faster", ArrowUp: "faster", "+": "faster", "=": "faster",
     ArrowLeft: "slower", ArrowDown: "slower", "-": "slower", r: "reverse", R: "reverse",
-    Tab: "tag", Enter: "write", e: "write", d: "design", D: "design", c: "closeup", C: "closeup",
+    Tab: "tag", d: "design", D: "design", c: "closeup", C: "closeup",
     t: "closeup", f: "full", F: "full", h: "help", H: "help", "?": "help", s: "shadows", S: "shadows",
     0: "reset", Home: "reset",
   };
@@ -611,7 +555,6 @@ function frame(now) {
       goalFocus = [Rm[0][0] * c[0] + Rm[0][2] * c[2], c[1], Rm[2][0] * c[0] + Rm[2][2] * c[2]];
       goalDist = clamp(0.13 * Math.max(tw / 12, th / 4), 0.12, 0.42);
       if (isMobile()) goalDist *= 1.35;
-      if (st.editing) goalFocus[1] += (th * 0.9 + 2.2) * 0.55;
     } else if (!st.paused && !pointers.size) {
       st.yaw += ((st.speed * Math.PI) / 180) * st.dir * dt;
     }
@@ -638,7 +581,7 @@ function frame(now) {
   }
   // auto-hide the bar (and the mouse pointer) when idle
   const idle = performance.now() - st.lastInput > HIDE_AFTER;
-  const hideBar = (idle && !st.panelOpen && !st.editing && !st.helpOpen) || (isMobile() && st.panelOpen) || st.editing;
+  const hideBar = (idle && !st.panelOpen && !st.helpOpen) || (isMobile() && st.panelOpen);
   bar.classList.toggle("hidden", hideBar);
   canvas.style.cursor = idle && !st.panelOpen && !pointers.size ? "none" : "";
   requestAnimationFrame(frame);
@@ -667,5 +610,4 @@ function frame(now) {
   requestAnimationFrame((n) => { last = n; frame(n); });
   st.lastInput = performance.now() + 2500;   // show the bar for a while after loading
   setTimeout(() => $("loading").classList.add("done"), 250);
-  setTimeout(() => toast(isTouch ? "Tap Write to add your own message" : "Press Enter to write your own message", 5000), 900);
 })();
